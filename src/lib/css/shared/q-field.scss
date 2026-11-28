@@ -46,7 +46,10 @@
   &:where(&--filled, &--outlined) > &__inner {
     --q-field-muted: var(--on-surface-variant);
     --q-field-label-color: var(--q-field-muted);
-    --q-field-caret-color: var(--decorator-color);
+  }
+
+  :where(:is(&--filled, &--outlined) #{$own-wrapper}) > &__input {
+    caret-color: var(--decorator-color);
   }
 
   @media (hover: hover) {
@@ -228,7 +231,6 @@
   &__input {
     @include mixins.reset-form-element;
     color: var(--on-surface);
-    caret-color: var(--q-field-caret-color, auto);
     flex-grow: 1;
     min-width: 0;
 
@@ -526,6 +528,14 @@
     }
   }
 
+  &--disabled:where(&--filled, &--outlined) > :is(&__snippet-before, &__snippet-after) {
+    color: disabled.font-color();
+
+    @media (forced-colors: active) {
+      color: GrayText;
+    }
+  }
+
   &--disabled#{&}--filled #{$own-wrapper} {
     background-color: disabled.rest-color($opacity: 4%);
   }
@@ -551,6 +561,23 @@
 
     &--filled#{&}--focus:not(&--has-border) #{$own-control}::after {
       border-bottom-width: 3px;
+    }
+  }
+}
+
+// Dim each graphic once. Nested controls draw their own disabled state.
+@scope (.q-field--disabled:is(.q-field--filled, .q-field--outlined)) to
+  (.q-field, button, a, [role="button"], [aria-checked], :is(.q-icon, svg, [role="img"]) > *) {
+  :where(.q-icon, img, svg, [role="img"], input[type="color"]:disabled) {
+    // The slot's inherited foreground may already be muted. Cap its painted alpha at 38%.
+    color: rgb(from currentColor r g b / calc(alpha / 0.38));
+    opacity: 38%;
+  }
+
+  @media (forced-colors: active) {
+    .q-icon:not(:has(img, svg)) {
+      color: GrayText !important; // The icon's color prop sets an inline foreground.
+      opacity: 1;
     }
   }
 }

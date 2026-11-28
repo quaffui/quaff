@@ -13,6 +13,9 @@
   id="color"
   label="Color"
   bind:value
+  disabled={params.get("disabled") === "true"}
+  filled={params.get("variant") === "filled"}
+  rounded={params.get("variant") === "rounded"}
   format={params.get("format") === "hex" ? "hex" : "rgb"}
   alpha={params.get("alpha") === "true"}
   mask={MASKS[params.get("mask") ?? "6"]}

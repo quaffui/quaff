@@ -196,7 +196,9 @@
     gap: 8px;
   }
 
-  &--disabled &__panel {
+  &--disabled > :is(.q-field--filled, .q-field--outlined) &__swatch,
+  &--disabled
+    &__panel
     :is(
       .q-color-picker__field,
       .q-color-picker__axes,
@@ -204,8 +206,7 @@
       .q-color-picker__swatch,
       .q-slider__track
     ) {
-      opacity: 38%;
-    }
+    opacity: 38%;
   }
 
   &:is(&--disabled, &--readonly) &__field {

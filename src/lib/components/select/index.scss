@@ -56,6 +56,11 @@
     .q-select__option--focused:not(:hover)::after {
       opacity: 0.1;
     }
+
+    &--keyboard .q-select__option--focused {
+      outline: 3px solid var(--secondary);
+      outline-offset: -3px;
+    }
   }
 
   &__no-option {

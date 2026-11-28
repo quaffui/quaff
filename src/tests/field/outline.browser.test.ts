@@ -222,6 +222,21 @@ it.for(["", "select"])(
   }
 );
 
+it.for(["default", "rounded"])(
+  "inherits the caller's caret color in a %s input",
+  async (variant, { page, openFixture }) => {
+    await openFixture(`variant=${variant}`);
+    await page.locator("form").evaluate((form) => {
+      form.style.caretColor = "transparent";
+    });
+    const input = page.getByRole("textbox");
+    await input.focus();
+    expect(await input.evaluate((element) => getComputedStyle(element).caretColor)).toBe(
+      "rgba(0, 0, 0, 0)"
+    );
+  }
+);
+
 it.for(["default", "filled"])(
   "preserves underline colors and error semantics for %s fields",
   async (variant, { page, openFixture }) => {

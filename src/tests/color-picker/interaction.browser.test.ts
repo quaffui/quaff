@@ -4,7 +4,7 @@ import type { Page } from "playwright";
 
 const it = createComponentTest({
   component: "color-picker/InteractionFixture.svelte",
-  stylesheets: ["components/color-picker"],
+  stylesheets: ["base", "shared/field", "components/button", "components/color-picker"],
   readySelector: "#color",
   pageOptions: { viewport: { width: 900, height: 1000 } },
 });
@@ -121,3 +121,28 @@ it("continues displaying and accepting RGB with no mask", async ({ page, openFix
   await commit(page, "rgb(68, 85, 102)");
   await expectColor(page, "rgb(68, 85, 102)", "rgb(68, 85, 102)");
 });
+
+it.for(["outlined", "filled", "rounded"])(
+  "dims the disabled %s swatch before and after hydration",
+  async (variant, { page, openFixture }) => {
+    const samples: Buffer[] = [];
+
+    for (const disabled of [false, true]) {
+      await openFixture({ ssr: "", variant, value: "#C3156C", disabled: String(disabled) });
+      const bounds = (await page.locator(".q-color-picker__swatch").boundingBox())!;
+      const clip = {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+        width: 1,
+        height: 1,
+      };
+      const before = await page.screenshot({ clip });
+      await page.evaluate(() => window.hydrateFixture());
+      const after = await page.screenshot({ clip });
+      expect(after.equals(before)).toBe(true);
+      samples.push(before);
+    }
+
+    expect(samples[0].equals(samples[1])).toBe(false);
+  }
+);
