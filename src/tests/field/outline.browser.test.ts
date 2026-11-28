@@ -228,12 +228,13 @@ it.for(["default", "filled"])(
     await openFixture(`variant=${variant}`);
     await page.locator(".q-field").evaluate((field) => {
       field.style.setProperty("--outline", "rgb(90, 100, 110)");
+      field.style.setProperty("--on-surface-variant", "rgb(70, 80, 90)");
       field.style.setProperty("--primary", "rgb(20, 80, 160)");
       field.style.setProperty("--error", "rgb(160, 30, 40)");
     });
     const wrapper = page.locator(".q-field__wrapper");
     expect(await wrapper.evaluate((element) => getComputedStyle(element).boxShadow)).toContain(
-      "rgb(90, 100, 110)"
+      variant === "filled" ? "rgb(70, 80, 90)" : "rgb(90, 100, 110)"
     );
     await page.locator(".q-field__input").focus();
     expect(await wrapper.evaluate((element) => getComputedStyle(element).boxShadow)).toContain(

@@ -240,7 +240,7 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
       {/if}
     </div>
 
-    <QFieldMessage id={messageId} message={supportingText} error={error && !!errorMessage} />
+    <QFieldMessage id={messageId} message={supportingText} {error} />
   </div>
 
   {#if after}

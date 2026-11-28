@@ -15,8 +15,8 @@
     gap: 8px;
   }
 
-  &__field-icon {
-    color: var(--on-surface-variant);
+  .q-field--disabled > .q-field__inner :is(&__field-icon, &__trigger-button):disabled {
+    color: var(--q-field-muted, var(--on-surface-variant));
   }
 
   &__trigger {
@@ -24,10 +24,6 @@
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-  }
-
-  &__trigger-button {
-    color: var(--on-surface-variant);
   }
 
   &__dialog#{&}__dialog.q-dialog:not(.q-dialog--fullscreen) {

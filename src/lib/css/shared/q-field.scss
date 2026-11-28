@@ -1,4 +1,5 @@
 @use "sass:math";
+@use "../disabled";
 @use "../mixins";
 
 @property --q-field-label-resting {
@@ -13,12 +14,16 @@
   $wrapper-height-dense: 40px;
   $content-space: 16px;
   $rounded-content-space: 24px;
+  // A before or after snippet can contain another field with its own colors.
+  $own-control: "> :where(.q-field__inner) > .q-field__control";
+  $own-wrapper: "#{$own-control} > .q-field__wrapper";
 
   display: flex;
   min-width: 0;
   max-width: 100%;
 
   &__inner {
+    --decorator-color: var(--outline);
     display: flex;
     flex-direction: column;
     flex-grow: 1;
@@ -27,11 +32,35 @@
   }
 
   &__control {
-    --decorator-color: var(--outline);
     position: relative;
     min-width: 0;
     max-width: 100%;
     border-radius: 0px;
+  }
+
+  &--filled > &__inner {
+    --q-field-hover-label: var(--on-surface-variant);
+    --decorator-color: var(--on-surface-variant);
+  }
+
+  &:where(&--filled, &--outlined) > &__inner {
+    --q-field-muted: var(--on-surface-variant);
+    --q-field-label-color: var(--q-field-muted);
+    --q-field-caret-color: var(--decorator-color);
+  }
+
+  @media (hover: hover) {
+    &:where(&--filled, &--outlined):not(&--disabled, &--focus) {
+      #{$own-control}:hover {
+        --decorator-color: var(--on-surface);
+        --q-field-label-color: var(--q-field-hover-label, var(--decorator-color));
+      }
+
+      &.q-field--error #{$own-control}:hover {
+        --decorator-color: var(--on-error-container);
+        --q-field-label-color: var(--decorator-color);
+      }
+    }
   }
 
   &__wrapper {
@@ -47,13 +76,13 @@
     min-height: $wrapper-height-dense;
   }
 
-  &--default &__wrapper,
-  &--filled &__wrapper {
+  &--default #{$own-wrapper},
+  &--filled #{$own-wrapper} {
     box-shadow: inset 0 -1px 0 var(--decorator-color);
   }
 
-  &--focus#{&}--default &__wrapper,
-  &--focus#{&}--filled &__wrapper {
+  &--focus#{&}--default #{$own-wrapper},
+  &--focus#{&}--filled #{$own-wrapper} {
     box-shadow: inset 0 -3px 0 var(--decorator-color);
   }
 
@@ -76,8 +105,14 @@
     border-radius: 4px;
   }
 
-  &--filled &__wrapper {
+  &--filled #{$own-wrapper} {
     background-color: var(--surface-container-highest);
+  }
+
+  @media (hover: hover) {
+    &--filled:not(&--disabled) #{$own-wrapper}:hover {
+      background-color: color-mix(in srgb, var(--on-surface) 8%, var(--surface-container-highest));
+    }
   }
 
   &--filled:not(&--rounded) &__wrapper {
@@ -158,7 +193,7 @@
     align-items: center;
     display: flex;
     min-width: 0;
-    color: var(--decorator-color);
+    color: var(--q-field-label-color, var(--decorator-color));
     pointer-events: none;
     line-height: var(--typescale-body-large-line-height);
     transition:
@@ -185,13 +220,15 @@
     transform: translateY(-1px);
   }
 
-  &--focus &__control {
+  &--focus > &__inner {
     --decorator-color: var(--primary);
+    --q-field-label-color: var(--decorator-color);
   }
 
   &__input {
     @include mixins.reset-form-element;
     color: var(--on-surface);
+    caret-color: var(--q-field-caret-color, auto);
     flex-grow: 1;
     min-width: 0;
 
@@ -393,13 +430,28 @@
     padding: 4px $content-space 0;
   }
 
-  &--error &__label,
+  &__hint,
+  &__snippet-prepend,
+  &__snippet-append {
+    color: var(--q-field-muted, inherit);
+  }
+
   &__error {
     color: var(--error);
   }
 
-  &--error &__control {
+  &--error > &__inner {
     --decorator-color: var(--error);
+    --q-field-label-color: var(--decorator-color);
+  }
+
+  :where(&--error:is(&--filled, &--outlined):not(&--disabled) #{$own-wrapper} > &__snippet-append) {
+    // A trailing icon may have a wrapper. Icons inside another control keep that control's color.
+    :where(.q-icon, svg, [role="img"]):not(
+      :where(.q-field__snippet-append :is([data-quaff], button, a, [role="button"], [role="img"]) *)
+    ) {
+      color: var(--decorator-color);
+    }
   }
 
   &__snippet- {
@@ -452,10 +504,53 @@
   }
 
   &--disabled {
-    opacity: 0.5;
+    &:not(:where(.q-field--filled, .q-field--outlined)) {
+      opacity: 0.5;
+    }
+
     &,
     * {
       cursor: not-allowed;
+    }
+  }
+
+  &--disabled:where(&--filled, &--outlined) > &__inner {
+    --q-field-muted: #{disabled.font-color()};
+    --decorator-color: var(--q-field-muted);
+    --q-field-label-color: var(--q-field-muted);
+
+    .q-field__input,
+    .q-field__input::placeholder,
+    .q-field__error {
+      color: var(--q-field-muted);
+    }
+  }
+
+  &--disabled#{&}--filled #{$own-wrapper} {
+    background-color: disabled.rest-color($opacity: 4%);
+  }
+
+  &--disabled#{&}--outlined > &__inner {
+    --decorator-color: #{disabled.rest-color()};
+  }
+
+  @media (forced-colors: active) {
+    &--disabled:is(&--filled, &--outlined) > &__inner {
+      --q-field-muted: GrayText;
+      --decorator-color: GrayText;
+    }
+
+    // Browsers suppress box shadows in forced-colors mode. A border keeps empty fields visible.
+    &--filled:not(&--has-border) #{$own-control}::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-bottom: 1px solid var(--decorator-color);
+      pointer-events: none;
+    }
+
+    &--filled#{&}--focus:not(&--has-border) #{$own-control}::after {
+      border-bottom-width: 3px;
     }
   }
 }

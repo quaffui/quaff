@@ -53,9 +53,8 @@
     gap: 8px;
   }
 
-  &__field-icon,
-  &__trigger-button {
-    color: var(--on-surface-variant);
+  .q-field--disabled > .q-field__inner :is(&__field-icon, &__trigger-button):disabled {
+    color: var(--q-field-muted, var(--on-surface-variant));
   }
 
   &__trigger {
