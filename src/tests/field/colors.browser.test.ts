@@ -8,6 +8,7 @@ const it = createComponentTest({
   stylesheets: [
     "base",
     "shared/field",
+    "components/button",
     "components/icon",
     "components/list",
     "components/menu",
@@ -33,6 +34,7 @@ async function readFieldColors(page: Page, scope?: string) {
     const roles = new Map<string, string>();
     const aliases: Record<string, string> = {
       transparent: "transparent",
+      GrayText: "GrayText",
       "disabled-content": "color-mix(in srgb, var(--on-surface) 38%, transparent)",
       "disabled-outline": "color-mix(in srgb, var(--on-surface) 12%, transparent)",
     };
@@ -60,8 +62,14 @@ async function readFieldColors(page: Page, scope?: string) {
         return;
       }
 
-      const value = getComputedStyle(element, pseudo).getPropertyValue(property);
-      const color = property === "box-shadow" ? value.split(" 0px")[0] : value;
+      const style = getComputedStyle(element, pseudo);
+      const value = style.getPropertyValue(property);
+      let color = property === "box-shadow" ? value.split(" 0px")[0] : value;
+
+      if (property === "color" && style.opacity !== "1") {
+        swatch.style.color = `color-mix(in srgb, ${color} ${Number(style.opacity) * 100}%, transparent)`;
+        color = getComputedStyle(swatch).color;
+      }
 
       return roles.get(color) ?? color;
     }
@@ -83,6 +91,8 @@ async function readFieldColors(page: Page, scope?: string) {
       label: readColor(".q-field__label-text"),
       line: readColor("fieldset", "border-bottom-color") ?? readColor("label", "box-shadow"),
       leading: readColor(".q-field__snippet-prepend i"),
+      before: readColor(".q-field__snippet-before i"),
+      after: readColor(".q-field__snippet-after i"),
       trailing: readColor(".q-field__snippet-append i:not(.q-select__arrow-toggle)"),
       suffix: readColor(".suffix"),
       custom: readColor(".q-field__snippet-append > i:nth-child(2)"),
@@ -111,6 +121,8 @@ it.for(CASES)(
     const suffix = hasAppend ? muted : undefined;
     const resting = {
       text: "on-surface",
+      before: "on-surface",
+      after: "on-surface",
       placeholder: muted,
       label: muted,
       line: filled ? muted : "outline",
@@ -172,6 +184,8 @@ it.for(CASES)(
     const disabled = "disabled-content";
     expect.soft(await readFieldColors(page)).toMatchObject({
       text: disabled,
+      before: disabled,
+      after: disabled,
       label: disabled,
       hint: disabled,
       leading: disabled,
@@ -181,8 +195,13 @@ it.for(CASES)(
   }
 );
 
-async function expectPaintedColor(page: Page, expected: string, offsetY = 6) {
-  const wrapper = (await page.locator(".q-field__wrapper").boundingBox())!;
+async function expectPaintedColor(
+  page: Page,
+  expected: string,
+  offsetY: number | "center" = 6,
+  selector = ".q-field__wrapper"
+) {
+  const bounds = (await page.locator(selector).boundingBox())!;
   const swatch = page.locator("#swatch");
   await swatch.evaluate((element, color) => {
     element.style.backgroundColor = color;
@@ -190,7 +209,7 @@ async function expectPaintedColor(page: Page, expected: string, offsetY = 6) {
   const sample = (await swatch.boundingBox())!;
   const png = (await page.screenshot()).toString("base64");
   const difference = await page.evaluate(
-    async ({ png, wrapper, sample, offsetY }) => {
+    async ({ png, bounds, sample, offsetY }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${png}`;
       await image.decode();
@@ -199,15 +218,57 @@ async function expectPaintedColor(page: Page, expected: string, offsetY = 6) {
       canvas.height = image.height;
       const context = canvas.getContext("2d")!;
       context.drawImage(image, 0, 0);
-      const y = wrapper.y + offsetY + (offsetY < 0 ? wrapper.height : 0);
-      const painted = context.getImageData(wrapper.x + wrapper.width / 2, y, 1, 1).data;
+      const offset = offsetY === "center" ? bounds.height / 2 : offsetY;
+      const y = bounds.y + offset + (offset < 0 ? bounds.height : 0);
+      const painted = context.getImageData(bounds.x + bounds.width / 2, y, 1, 1).data;
       const reference = context.getImageData(sample.x + 2, sample.y + 2, 1, 1).data;
       return Math.max(...painted.map((value, index) => Math.abs(value - reference[index])));
     },
-    { png, wrapper, sample, offsetY }
+    { png, bounds, sample, offsetY }
   );
-  expect.soft(difference).toBeLessThanOrEqual(1);
+  expect.soft(difference, selector).toBeLessThanOrEqual(1);
 }
+
+it.for(VARIANTS)(
+  "dims colored graphics in a disabled %s field",
+  async (variant, { page, openFixture }) => {
+    for (const disabled of [false, true]) {
+      await openFixture(`graphics&${variant}${disabled ? "&disabled" : ""}`, {
+        readySelector: 'input[aria-label="Color"]',
+      });
+      // Sample every red graphic over white, so a single 38% opacity layer gives #ff9e9e.
+      await page.addStyleTag({
+        content: "main, .q-field__wrapper { background: white !important }",
+      });
+      const color = disabled ? "#ff9e9e" : "red";
+
+      const inherited = '[aria-label="Inherited status"]';
+
+      for (const selector of ['input[aria-label="Color"]', ".q-icon", inherited, "img"]) {
+        await expectPaintedColor(page, color, "center", selector);
+      }
+
+      await page
+        .locator(inherited)
+        .evaluate((el) => (el.parentElement!.style.color = "transparent"));
+      await expectPaintedColor(page, "white", "center", inherited);
+      await expectPaintedColor(page, "red", "center", '[aria-label="Nested color"]');
+    }
+  }
+);
+
+it("dims a disabled image button once, inside and outside a disabled field", async ({
+  page,
+  openFixture,
+}) => {
+  await openFixture("image-buttons");
+  const dimmed = "color-mix(in srgb, red 38%, var(--secondary-container))";
+
+  for (const parent of [".q-field__snippet-after", "main"]) {
+    await expectPaintedColor(page, "red", "center", `${parent} > button:enabled img`);
+    await expectPaintedColor(page, dimmed, "center", `${parent} > button:disabled img`);
+  }
+});
 
 it.for(THEMES)(
   "paints the field container over a colored surface in %s mode",
@@ -302,6 +363,7 @@ it.for(["input&filled", "input&outlined", "select&filled", "select&outlined"])(
     await openFixture(`${query}&disabled`);
     const disabled = await field.screenshot();
     expect(disabled.equals(enabled)).toBe(false);
+    expect(await readFieldColors(page)).toMatchObject({ before: "GrayText", after: "GrayText" });
   }
 );
 

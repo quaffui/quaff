@@ -331,6 +331,10 @@
   .q-btn[aria-disabled] {
     @include disabled.base();
 
+    img {
+      opacity: 38%;
+    }
+
     &:not(.q-btn--outlined, .q-btn--flat),
     &.q-btn--outlined.q-btn--selected {
       background-color: disabled.rest-color($opacity: 10%);

@@ -78,6 +78,7 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
   let isMenuOpen = $state(false);
   let snippetPrependWidth = $state(0);
   let focusedOptionIndex = $state(-1);
+  let isKeyboardNavigating = $state(false);
   let searchValue = $state("");
   let isSearching = $state(false);
   // #endregion: --- Reactive variables
@@ -146,6 +147,8 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
     if (disabled) {
       return;
     }
+
+    isKeyboardNavigating = false;
 
     if (!useInput && isMenuOpen) {
       hideMenu();
@@ -228,6 +231,10 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
     } else if (e.code === "Tab") {
       hideMenu();
     }
+
+    if (e.defaultPrevented || !(e.ctrlKey || e.altKey || e.metaKey)) {
+      isKeyboardNavigating = true;
+    }
   }
 
   function handleInput(e: Event) {
@@ -237,6 +244,7 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
 
     searchValue = (e.currentTarget as HTMLInputElement).value;
     isSearching = true;
+    isKeyboardNavigating = true;
 
     if (!isMenuOpen) {
       void showMenu(0);
@@ -317,7 +325,13 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
   }
 
   function handleOptionMousedown(evt: MouseEvent) {
+    isKeyboardNavigating = false;
     evt.preventDefault();
+  }
+
+  function handleOptionMousemove(optionIndex: number) {
+    isKeyboardNavigating = false;
+    focusedOptionIndex = optionIndex;
   }
 
   function handleOptionClick(evt: MouseEvent, option: QSelectOption, optionIndex: number) {
@@ -461,7 +475,7 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
       target={menuTarget}
       fit
       autoClose={!multiple}
-      class="q-select__menu"
+      class={["q-select__menu", isKeyboardNavigating && "q-select__menu--keyboard"]}
       id={listboxId}
       role="listbox"
       aria-multiselectable={multiple ? "true" : undefined}
@@ -478,7 +492,7 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
             tabindex={-1}
             aria-selected={isOptionSelectedByIndex[idx] ? "true" : "false"}
             onmousedown={handleOptionMousedown}
-            onmousemove={() => (focusedOptionIndex = idx)}
+            onmousemove={() => handleOptionMousemove(idx)}
             onclick={(e) => handleOptionClick(e, option, idx)}
           >
             <QItemSection>{getOptionLabel(option, options)}</QItemSection>
