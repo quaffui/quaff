@@ -489,7 +489,7 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
       </QList>
     </QMenu>
 
-    <QFieldMessage id={messageId} message={supportingText} error={error && !!errorMessage} />
+    <QFieldMessage id={messageId} message={supportingText} {error} />
   </div>
 
   {#if after}

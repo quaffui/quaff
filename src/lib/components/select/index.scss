@@ -1,13 +1,34 @@
 @use "$css/mixins";
 
 .q-select {
-  .q-field__wrapper,
-  .q-field__input {
+  .q-field__wrapper:has(> .q-select__input:enabled),
+  &__input[readonly]:enabled {
     cursor: pointer;
   }
 
-  .q-field__input {
+  @media (hover: hover) {
+    &.q-field--outlined:not(.q-field--disabled, .q-field--filled)
+      > :where(.q-field__inner)
+      > :where(.q-field__control)
+      > .q-field__wrapper:hover {
+      background-color: mixins.with-alpha(var(--on-surface), 8%);
+    }
+  }
+
+  &__input[readonly] {
     caret-color: transparent;
+  }
+
+  &:not(.q-field--use-input) {
+    > .q-field__inner {
+      --q-field-hover-label: var(--on-surface);
+    }
+
+    &.q-field--focus:where(.q-field--filled, .q-field--outlined):not(.q-field--disabled)
+      > .q-field__inner
+      .q-select__arrow-toggle {
+      color: var(--decorator-color);
+    }
   }
 
   @media (pointer: coarse) {
@@ -22,15 +43,19 @@
     }
   }
 
-  &.q-field--use-input {
-    .q-field__input {
-      caret-color: auto;
-      cursor: text;
-    }
+  &.q-field--use-input > .q-field__inner {
+    --q-field-hover-label: var(--on-surface-variant);
   }
 
   &__menu {
+    --q-menu-selected-background: var(--surface-container-highest);
+    --q-menu-selected-color: var(--on-surface);
     max-height: min(50vh, 320px);
+
+    // DOM focus stays on the combobox. Use the item's own state layer for keyboard navigation.
+    .q-select__option--focused:not(:hover)::after {
+      opacity: 0.1;
+    }
   }
 
   &__no-option {
@@ -40,29 +65,9 @@
 
   &__option {
     width: 100%;
-
-    &--selected {
-      color: var(--primary);
-    }
-
-    &--focused {
-      background-color: mixins.with-alpha(var(--on-surface), 12%);
-    }
   }
 
-  & &__arrow-toggle {
-    cursor: pointer;
-
-    &--has-append {
-      margin-inline-start: 8px;
-    }
-  }
-
-  &.q-field--disabled {
-    opacity: 0.5;
-    &,
-    * {
-      cursor: not-allowed;
-    }
+  &__arrow-toggle--has-append {
+    margin-inline-start: 8px;
   }
 }

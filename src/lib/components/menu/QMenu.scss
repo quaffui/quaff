@@ -54,8 +54,8 @@
       }
 
       &.q-item--active:not([aria-disabled]) {
-        background-color: var(--secondary-container);
-        color: var(--on-secondary-container);
+        background-color: var(--q-menu-selected-background, var(--secondary-container));
+        color: var(--q-menu-selected-color, var(--on-secondary-container));
 
         :is(.q-item__section, .q-item__section--headline) {
           color: inherit;
@@ -99,11 +99,11 @@
 
         &.q-item--active:not([aria-disabled]) {
           border-radius: 12px;
-          background-color: var(--tertiary-container);
-          color: var(--on-tertiary-container);
+          background-color: var(--q-menu-selected-background, var(--tertiary-container));
+          color: var(--q-menu-selected-color, var(--on-tertiary-container));
 
           &::after {
-            background-color: var(--on-tertiary-container);
+            background-color: var(--q-menu-selected-color, var(--on-tertiary-container));
           }
         }
       }
