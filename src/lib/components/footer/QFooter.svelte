@@ -33,7 +33,7 @@ Footers place navigation and actions at the bottom of a layout. Keep them visibl
   // #endregion: --- Reactive variables
 
   // #region:    --- Derived values
-  const revealObserver = useRevealScrollObserver("footer", uid, () => reveal && value);
+  const revealObserver = useRevealScrollObserver(() => (reveal ? footerEl : undefined));
   const revealScroll = $derived(revealObserver.scroll);
 
   let isCollapsed = $derived.by(() => {

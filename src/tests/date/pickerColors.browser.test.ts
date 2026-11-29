@@ -1,0 +1,170 @@
+import { describe, expect } from "vitest";
+import { createComponentTest } from "../support/browserTest";
+import { resolveCssColor } from "../support/cssColor";
+import type { Locator } from "playwright";
+
+const it = createComponentTest({
+  component: "date/PickerColorsFixture.svelte",
+  stylesheets: [
+    "base",
+    "shared/field",
+    "components/button",
+    "components/dialog",
+    "components/menu",
+    "components/date",
+    "components/time",
+    "components/icon",
+  ],
+  readySelector: '[aria-label="Open picker"]',
+  onOpen: async (page) => {
+    if (new URL(page.url()).searchParams.has("keyboard")) {
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      return;
+    }
+
+    await page.getByLabel("Open picker", { exact: true }).click();
+  },
+  pageOptions: { reducedMotion: "reduce" },
+});
+
+const DISABLED_COLOR = "color-mix(in srgb, var(--on-surface) 38%, transparent)";
+
+async function expectColor(
+  element: Locator,
+  expected: string,
+  property = "color",
+  pseudo?: string
+) {
+  const actual = await element.evaluate(
+    (el, { property, pseudo }) => getComputedStyle(el, pseudo).getPropertyValue(property),
+    { property, pseudo }
+  );
+
+  expect
+    .soft(actual, `${element} ${property}`)
+    .toBe(await resolveCssColor(element.page(), expected));
+}
+
+async function expectHoverLayer(element: Locator, color: string) {
+  const readOpacity = () => element.evaluate((el) => getComputedStyle(el, "::after").opacity);
+
+  await element.hover();
+  await expect.poll(readOpacity).toBe("0.08");
+  await expectColor(element, color, "background-color", "::after");
+
+  await element.page().mouse.move(0, 0);
+  await expect.poll(readOpacity).toBe("0");
+}
+
+describe.each(["light", "dark"] as const)("%s theme", (colorScheme) => {
+  it.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+  });
+
+  it.for(["modal", "docked", "fullscreen"])(
+    "dims the %s date confirmation for an incomplete range",
+    async (variant, { page, openFixture }) => {
+      if (variant === "fullscreen") {
+        await page.setViewportSize({ width: 390, height: 844 });
+      }
+
+      await openFixture(variant);
+      const confirm = page.getByRole("button", {
+        name: variant === "fullscreen" ? "Save" : "OK",
+        exact: true,
+      });
+      await expectColor(confirm, "var(--primary)");
+      await page.locator('[data-date="2025-04-12"]').click();
+      expect(await confirm.isDisabled()).toBe(true);
+      await expectColor(confirm, DISABLED_COLOR);
+    }
+  );
+
+  it.for(["modal", "docked"])(
+    "dims date navigation arrows at the limits of the %s picker",
+    async (variant, { page, openFixture }) => {
+      await openFixture(`${variant}&bounded`);
+      const arrows = page.getByRole("button", { name: /^(Previous|Next) (month|year)$/ });
+      await arrows.first().waitFor();
+      expect(await arrows.count()).toBe(variant === "modal" ? 2 : 4);
+
+      for (const arrow of await arrows.all()) {
+        expect(await arrow.isDisabled()).toBe(true);
+        await expectColor(arrow.locator(".q-icon"), DISABLED_COLOR);
+      }
+    }
+  );
+
+  it.for(["month", "year"])(
+    "dims the other selector when the docked %s list is open",
+    async (kind, { page, openFixture }) => {
+      await openFixture("docked");
+      const active = page.getByRole("button", { name: new RegExp(`^Select ${kind}`) });
+      await active.press("Enter");
+      await page.getByRole("listbox").waitFor();
+      const disabled = page.locator(".q-date__docked-navigation button:disabled");
+      await expectColor(active, "var(--primary)");
+      await expectColor(disabled, DISABLED_COLOR);
+    }
+  );
+
+  it("paints the range hover with the foreground paired to each date's fill", async ({
+    page,
+    openFixture,
+  }) => {
+    // In this dark Fidelity palette, on-primary-container matches the range fill exactly.
+    await openFixture("fidelity");
+    const interior = page.locator('[data-date="2025-04-12"]');
+    const band = await interior.evaluate((el) => getComputedStyle(el).backgroundImage);
+    expect(band).toContain(await resolveCssColor(page, "var(--secondary-container)"));
+    await expectColor(interior, "var(--on-secondary-container)");
+    await expectHoverLayer(interior, "var(--on-secondary-container)");
+    const start = page.locator('[data-date="2025-04-10"]');
+    await expectHoverLayer(start, "var(--on-primary)");
+  });
+
+  it.for(["month", "year"])(
+    "keeps the selected %s checkmark as visible as its label at minimum contrast",
+    async (kind, { page, openFixture }) => {
+      await openFixture("docked&low-contrast&keyboard");
+      const selector = page.getByRole("button", { name: new RegExp(`^Select ${kind}`) });
+      await selector.press("Enter");
+      const selected = page.getByRole("option", { selected: true });
+      const check = selected.locator(".q-icon");
+      await expect.poll(() => selected.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+      await expectColor(check, "var(--on-surface)");
+      await selector.focus();
+      await expectColor(check, "var(--on-surface)");
+      await selected.hover();
+      await expectColor(check, "var(--on-surface)");
+      await expectColor(selected, "var(--on-surface)");
+    }
+  );
+
+  it("dims the time confirmation for an invalid hour", async ({ page, openFixture }) => {
+    await openFixture("time&input");
+    const confirm = page.getByRole("button", { name: "OK", exact: true });
+    await expectColor(confirm, "var(--primary)");
+    await page.getByRole("textbox", { name: "Hour", exact: true }).fill("99");
+    expect(await confirm.isDisabled()).toBe(true);
+    await expectColor(confirm, DISABLED_COLOR);
+  });
+
+  it("uses the highest container color for the clock face", async ({ page, openFixture }) => {
+    await openFixture("time");
+    await expectColor(
+      page.locator(".q-time__dial"),
+      "var(--surface-container-highest)",
+      "background-color"
+    );
+  });
+
+  it("uses the period's content color for the AM/PM hover layer", async ({ page, openFixture }) => {
+    await openFixture("time");
+    const selected = page.getByRole("radio", { name: "AM", exact: true });
+    const unselected = page.getByRole("radio", { name: "PM", exact: true });
+    await expectHoverLayer(selected, "var(--on-tertiary-container)");
+    await expectHoverLayer(unselected, "var(--on-surface-variant)");
+  });
+});

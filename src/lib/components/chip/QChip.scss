@@ -284,7 +284,8 @@
       color: disabled.font-color();
     }
 
-    & .q-avatar {
+    & .q-avatar,
+    & .q-chip__trailing-icon > img {
       opacity: 0.38;
     }
   }

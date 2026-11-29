@@ -33,6 +33,13 @@
     height: 48px;
   }
 
+  // Ignore a sibling menu and its placeholder when counting the action before the title.
+  > .q-btn--flat:not(.q-btn--selected):not(:has(> .q-btn__label)):has(
+      ~ .q-header-title:nth-child(2 of :not(.q-menu, .q-menu__helper))
+    ) {
+    --ripple-color: var(--on-surface);
+  }
+
   &:not(.q-header--flexible):has(> .q-header-title--subtitle) {
     height: var(--header-height, auto);
     min-height: var(--header-height, 64px);
@@ -49,12 +56,6 @@
     color: var(--on-surface);
     height: auto;
     min-height: 64px;
-
-    > .q-btn--flat:first-child:has(+ .q-header-title):not(.q-btn--selected):not(
-        :has(> .q-btn__label)
-      ) {
-      --ripple-color: var(--on-surface);
-    }
 
     > :not(.q-header-title) {
       flex-shrink: 0;
@@ -159,7 +160,10 @@
 
   &.q-header--scrolled {
     background-color: var(--surface-container);
-    @include mixins.elevate(2);
+
+    &:where(.q-header--flexible) {
+      @include mixins.elevate(2);
+    }
   }
 
   &.q-header--bordered {

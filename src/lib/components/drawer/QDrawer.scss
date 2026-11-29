@@ -57,7 +57,7 @@
       visibility variables.$speed3;
 
     &--active {
-      opacity: 0.4;
+      opacity: 0.32;
       visibility: visible;
       pointer-events: auto;
     }
@@ -100,7 +100,6 @@
   }
 
   & .q-list .q-item:is(.q-link, .q-item--clickable) {
-    --ripple-color: var(--on-surface);
     --q-item-container-shape: 28px;
     --q-item-hover-shape: 28px;
     --q-item-active-shape: 28px;
@@ -150,6 +149,10 @@
       color: var(--on-surface);
     }
 
+    &:active:not([aria-disabled])::after {
+      background-color: var(--ripple-color);
+    }
+
     &:focus-visible:not([aria-disabled])::after {
       opacity: 0.1;
     }
@@ -161,9 +164,12 @@
 
     &.q-item--active:not([aria-disabled]) {
       --ripple-color: var(--on-secondary-container);
-
       color: var(--on-secondary-container);
       font-weight: 700;
+
+      &.q-item--expressive {
+        color: var(--q-item-color);
+      }
 
       &::before {
         opacity: 1;

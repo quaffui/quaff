@@ -200,6 +200,13 @@
   }
 }
 
+// Wrapped sections belong to their nearest row, including in nested lists.
+@scope (.q-item[aria-disabled]) to (.q-item, .q-avatar) {
+  :is(.q-item__section--icon, .q-item__section--trailingIcon) .q-icon > img {
+    opacity: 0.38;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .q-item--expressive {
     transition: none;

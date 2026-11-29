@@ -21,8 +21,7 @@
   outline: 0;
   background: transparent;
   color: var(--on-surface-variant);
-  --q-nav-item-state-layer-color: var(--on-secondary-container);
-  --ripple-color: var(--q-nav-item-state-layer-color);
+  --ripple-color: var(--q-nav-item-state-layer-color, var(--on-secondary-container));
   font: inherit;
   text-align: center;
   text-decoration: none;
@@ -59,7 +58,7 @@
 
     &::after {
       z-index: 1;
-      background-color: var(--q-nav-item-state-layer-color);
+      background-color: var(--q-nav-item-state-layer-color, var(--on-secondary-container));
       opacity: 0;
     }
   }
@@ -211,7 +210,6 @@
 
 .q-nav-item--drawer,
 .q-nav-item--expanded {
-  --q-nav-item-state-layer-color: var(--on-surface);
   flex: 0 0 auto;
   width: 100%;
   min-height: 56px;
@@ -260,14 +258,33 @@
     letter-spacing: inherit;
   }
 
+  &:not(.q-nav-item--active, [aria-disabled="true"]) {
+    --ripple-color: var(--q-nav-item-state-layer-color, var(--on-surface));
+
+    & > .q-nav-item__target::after {
+      background-color: var(--q-nav-item-state-layer-color, var(--on-surface));
+    }
+  }
+
   &.q-nav-item--active:not([aria-disabled="true"]) {
-    --q-nav-item-state-layer-color: var(--on-secondary-container);
     color: var(--on-secondary-container);
     font-weight: 700;
   }
 
   &[aria-disabled="true"] .q-nav-item__indicator {
     opacity: 0;
+  }
+}
+
+.q-nav-item--drawer {
+  &:not(.q-nav-item--active, [aria-disabled="true"]):is(:hover, :focus-visible, :active) {
+    color: var(--on-surface);
+  }
+
+  .q-nav-item__badge:not(:empty) {
+    color: var(--on-surface-variant);
+    background-color: transparent;
+    forced-color-adjust: auto;
   }
 }
 

@@ -35,15 +35,9 @@
     display: flex;
     align-items: center;
     gap: 4px;
-
-    .q-btn {
-      color: var(--on-surface-variant);
-    }
   }
 
   &__navigation-arrow {
-    color: var(--on-surface-variant);
-
     .q-icon {
       --size: 24px !important;
     }
@@ -76,7 +70,10 @@
     width: 100%;
     min-width: 0;
     padding-inline: 0;
-    color: var(--on-surface-variant);
+
+    &:where(:enabled) {
+      color: var(--on-surface-variant);
+    }
 
     .q-btn__label {
       display: flex;
