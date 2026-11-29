@@ -5,6 +5,7 @@
   import QFooter from "$lib/components/footer/QFooter.svelte";
   import QHeader from "$lib/components/header/QHeader.svelte";
   import QHeaderTitle from "$lib/components/header/QHeaderTitle.svelte";
+  import QMenu from "$lib/components/menu/QMenu.svelte";
   import QLayout from "$lib/components/layout/QLayout.svelte";
   import QRailbar from "$lib/components/railbar/QRailbar.svelte";
   import "$lib/css/index.scss";
@@ -31,6 +32,8 @@
   let ready = $state(false);
   let selected = $state(false);
   let visible = $state(true);
+  let menuOpen = $state(false);
+  let menuTarget = $state<HTMLElement>();
   let railExpanded = $state(false);
   let railOnEnd = $state(false);
   let insetOverride = $state<boolean>();
@@ -39,6 +42,7 @@
   let subtitleOverride = $state<boolean>();
   const bordered = $derived(borderOverride ?? params.has("border"));
   const hasSubtitle = $derived(subtitleOverride ?? params.has("subtitle"));
+  let reveal = $derived(params.has("reveal"));
 
   onMount(() => {
     ready = true;
@@ -52,7 +56,7 @@
       {variant}
       {height}
       collapse={!params.has("static")}
-      reveal={params.has("reveal")}
+      {reveal}
       revealOffset={32}
       {bordered}
     >
@@ -64,6 +68,27 @@
           width="24"
           height="24"
         />
+      {:else if params.has("menu")}
+        <QBtn
+          flat
+          icon="menu"
+          aria-label="Navigation"
+          color={params.has("colored") ? "#123456" : undefined}
+          onclick={() => (menuOpen = !menuOpen)}
+        >
+          <QMenu bind:value={menuOpen}>Menu content</QMenu>
+        </QBtn>
+      {:else if params.has("sibling-menu")}
+        <QBtn
+          flat
+          icon="menu"
+          aria-label="Navigation"
+          onclick={(event) => {
+            menuTarget = event.currentTarget;
+            menuOpen = !menuOpen;
+          }}
+        />
+        <QMenu target={menuTarget} bind:value={menuOpen}>Menu content</QMenu>
       {:else if !params.has("title-first")}
         <QBtn
           id="back"
@@ -126,6 +151,7 @@
     </QLayout>
   {/if}
   <button id="toggle-header" onclick={() => (visible = !visible)}>Toggle header</button>
+  <button id="toggle-reveal" onclick={() => (reveal = !reveal)}>Toggle reveal</button>
   <button id="change-variant" onclick={() => (changingVariant = NEXT_VARIANT[changingVariant])}
     >Change variant</button
   >

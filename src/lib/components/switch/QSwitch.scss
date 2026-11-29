@@ -39,7 +39,7 @@ $position-motion: mixins.duration(medium1) mixins.easing(standard);
       --q-switch-track-outline-color: transparent;
       --q-switch-handle-color: var(--on-primary);
       --q-switch-handle-interaction-color: var(--primary-container);
-      --q-switch-icon-color: var(--on-primary-container);
+      --q-switch-icon-color: var(--primary);
       --q-switch-state-color: var(--primary);
     }
 
@@ -54,6 +54,10 @@ $position-motion: mixins.duration(medium1) mixins.easing(standard);
 
     &:not([aria-disabled]):is(:hover, :focus-visible, :active) {
       --q-switch-handle-color: var(--q-switch-handle-interaction-color);
+
+      &#{$checked} {
+        --q-switch-icon-color: var(--on-primary-container);
+      }
     }
 
     &:not([aria-disabled]):hover {

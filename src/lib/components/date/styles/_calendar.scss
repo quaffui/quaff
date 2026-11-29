@@ -150,6 +150,7 @@
       opacity: 1;
 
       &:not(.q-date__day--selected) {
+        --q-date-state-layer-color: var(--on-secondary-container);
         color: var(--on-secondary-container);
       }
     }

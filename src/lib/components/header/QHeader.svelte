@@ -41,13 +41,9 @@ Headers place navigation, titles, and actions at the top of an app. Choose compa
   // #region:    --- Derived values
   const isFlexible = $derived(variant !== "small");
   const layoutHeight = $derived(measuredHeight ?? height ?? 64);
-  const revealObserver = useRevealScrollObserver(
-    "header",
-    uid,
-    () => !!headerContext && (reveal || isFlexible)
-  );
+  const revealObserver = useRevealScrollObserver(() => (headerContext ? headerEl : undefined));
   const revealScroll = $derived(revealObserver.scroll);
-  const isScrolled = $derived(isFlexible && (revealScroll?.position ?? 0) > 0);
+  const isScrolled = $derived((revealScroll?.position ?? 0) > 0);
   const isCollapsed = $derived(
     reveal && isScrollingDown && scrollPosition > layoutHeight + revealOffset
   );
@@ -59,9 +55,7 @@ Headers place navigation, titles, and actions at the top of an app. Choose compa
 
   // #region:    --- Effects
   $effect.pre(() => {
-    const position = revealScroll?.position ?? 0;
-
-    if (!isFlexible || !collapse || !headerContext || position === 0) {
+    if (!isFlexible || !collapse || !revealScroll?.position) {
       isCompact = false;
     } else if (!isCompact) {
       const content = headerEl?.parentElement?.querySelector<HTMLElement>(
@@ -86,6 +80,16 @@ Headers place navigation, titles, and actions at the top of an app. Choose compa
       // Leave scroll range for collapsing and, with reveal, hiding the remaining bar.
       isCompact = scrollRange > reduction + 1;
     }
+  });
+
+  $effect.pre(() => {
+    if (!reveal) {
+      // Discard the previous hide direction before a bottom clamp can preserve it.
+      isScrollingDown = false;
+      return;
+    }
+
+    const position = revealScroll?.position ?? 0;
 
     if (revealScroll?.direction === "up" && position > 0) {
       const content = headerEl?.parentElement?.querySelector<HTMLElement>(

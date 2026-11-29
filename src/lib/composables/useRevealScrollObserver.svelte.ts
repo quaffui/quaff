@@ -1,21 +1,19 @@
 import QScrollObserver from "#classes/QScrollObserver.svelte.js";
 
-export type RevealScrollBar = "header" | "footer";
-
-/**
- * Manages a {@link QScrollObserver} for QHeader / QFooter `reveal` mode.
- * Observes the sibling `.q-layout__content` scroll area and tears down on disable or unmount.
- */
-export function useRevealScrollObserver(bar: RevealScrollBar, uid: string, reveal: () => boolean) {
+/** Observes the header or footer's layout scroll area while the bar is provided. */
+export function useRevealScrollObserver(getBar: () => HTMLElement | undefined) {
   let scroll = $state<QScrollObserver | undefined>();
 
   $effect(() => {
-    if (!reveal()) {
+    const bar = getBar();
+
+    if (!bar) {
       scroll = undefined;
       return;
     }
 
-    const observer = new QScrollObserver(`.q-${bar}--${uid} ~ .q-layout__content`);
+    const content = bar.parentElement?.querySelector<HTMLElement>(":scope > .q-layout__content");
+    const observer = new QScrollObserver(content);
     scroll = observer;
 
     return () => {

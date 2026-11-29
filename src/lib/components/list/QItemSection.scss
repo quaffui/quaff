@@ -4,12 +4,12 @@
   display: flex;
 
   @include mixins.typography("body-medium");
-  color: var(--q-item-color, var(--on-surface-variant));
+  color: var(--q-item-color, var(--q-item-default-color, var(--on-surface-variant)));
 
   &--headline {
     max-width: 100%;
     @include mixins.typography("body-large");
-    color: var(--q-item-color, var(--on-surface));
+    color: var(--q-item-color, var(--q-item-default-color, var(--on-surface)));
   }
 
   &--trailing {

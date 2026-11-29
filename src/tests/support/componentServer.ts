@@ -105,7 +105,8 @@ async function renderFixture(server: ViteDevServer, componentPath: string, query
   const { render } = (await server.ssrLoadModule("svelte/server")) as typeof SvelteServer;
   const fixture: Component<{ query: string }> = fixtureModule.default;
 
-  return render(fixture, { props: { query } }).body;
+  const idPrefix = new URLSearchParams(query).get("idPrefix") ?? undefined;
+  return render(fixture, { props: { query }, idPrefix }).body;
 }
 
 function createFixtureDocument(componentPath: string, css: string, body: string) {

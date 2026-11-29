@@ -126,10 +126,6 @@
     padding-inline: max(8px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
 
-  &__save {
-    color: var(--primary);
-  }
-
   &__close {
     color: var(--on-surface-variant);
   }

@@ -1,4 +1,10 @@
+@use "$css/disabled";
 @use "$css/mixins";
+
+// The row and its sections share a maximum opacity, including across colored wrappers.
+@function -disabled-item-color($fallback) {
+  @return rgb(from var(--q-item-color, $fallback) r g b / min(alpha, 0.38));
+}
 
 // On each side, compare the near edge of the button with the far edge of the
 // gutter. The row and the button can have different text directions.
@@ -96,18 +102,39 @@
           border-bottom-right-radius: 12px;
           border-bottom-left-radius: 12px;
         }
-
-        &.q-item--active:not([aria-disabled]) {
-          border-radius: 12px;
-          background-color: var(--q-menu-selected-background, var(--tertiary-container));
-          color: var(--q-menu-selected-color, var(--on-tertiary-container));
-
-          &::after {
-            background-color: var(--q-menu-selected-color, var(--on-tertiary-container));
-          }
-        }
       }
     }
+
+    > .q-list > .q-item.q-item--active {
+      $background: var(--q-menu-selected-background, var(--tertiary-container));
+      $foreground: var(--q-menu-selected-color, var(--on-tertiary-container));
+
+      border-radius: 12px;
+
+      &:not([aria-disabled]) {
+        background-color: $background;
+        color: $foreground;
+
+        &::after {
+          background-color: $foreground;
+        }
+      }
+
+      &[aria-disabled] {
+        // An explicit row color wins. Nested rows fall back to neutral disabled ink.
+        --q-item-color: initial;
+        --q-item-default-color: #{disabled.font-color()};
+        background-color: mixins.with-alpha($background, 38%);
+        color: -disabled-item-color(mixins.with-alpha($foreground, 38%));
+      }
+    }
+  }
+}
+
+@scope (.q-menu--expressive > .q-list > .q-item--active[aria-disabled]) to (.q-item) {
+  .q-item__section,
+  .q-item__section--headline {
+    color: -disabled-item-color(currentColor);
   }
 }
 

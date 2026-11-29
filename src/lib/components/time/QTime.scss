@@ -235,6 +235,7 @@
     @include mixins.reset-form-element;
     @include state-layer;
 
+    --q-time-state-layer-color: currentColor;
     width: 100%;
     min-width: 0;
     min-height: 0;
@@ -258,8 +259,6 @@
     }
 
     &--selected {
-      --q-time-state-layer-color: var(--on-tertiary-container);
-
       background-color: var(--tertiary-container);
       color: var(--on-tertiary-container);
     }
@@ -278,7 +277,7 @@
     height: 256px;
     overflow: visible;
     border-radius: 50%;
-    background-color: transparent;
+    background-color: var(--surface-container-highest);
     direction: ltr;
     touch-action: none;
     user-select: none;
@@ -506,10 +505,6 @@
     justify-content: flex-end;
     margin-inline-start: auto;
     gap: 8px;
-
-    .q-btn {
-      color: var(--primary);
-    }
   }
 
   &__picker--horizontal:not(&__picker--input) {

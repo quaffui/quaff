@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { createAppTest } from "../support/browserTest";
+import { resolveCssColor } from "../support/cssColor";
 import type { Page } from "playwright";
 
 declare global {
@@ -296,18 +297,58 @@ it.for(["ltr", "rtl"])(
   }
 );
 
-it("uses distinct leading and trailing icon colors while preserving explicit colors", async ({
+it.for(["small", "medium"])(
+  "uses distinct leading and trailing icon colors while preserving explicit colors (%s)",
+  async (variant, { page, openFixture }) => {
+    await openFixture(`variant=${variant}&subtitle&standalone`);
+    const readColor = (selector: string) =>
+      page.locator(selector).evaluate((el) => getComputedStyle(el).color);
+    expect(await readColor("#back")).toBe(await readColor("#title"));
+    expect(await readColor("#save")).toBe(await readColor(".q-header-title__subtitle"));
+    expect(await readColor("#back")).not.toBe(await readColor("#save"));
+    await openFixture(`variant=${variant}&colored&standalone`);
+    expect(await readColor("#back")).toBe("rgb(18, 52, 86)");
+  }
+);
+
+it.for([
+  ["sibling-menu", "var(--on-surface)"],
+  ["menu", "var(--primary)"],
+  ["menu&colored", "#123456"],
+])(
+  "keeps the leading trigger color when its menu opens (%s)",
+  async ([query, color], { page, openFixture }) => {
+    await openFixture(`standalone&${query}`);
+    const button = page.getByRole("button", { name: "Navigation" });
+    const readColor = () =>
+      button.locator(".q-btn__icon").evaluate((el) => getComputedStyle(el).color);
+    const expected = await resolveCssColor(page, color);
+
+    expect(await readColor()).toBe(expected);
+    await button.click();
+    await page.getByRole("menu").waitFor();
+    expect(await readColor()).toBe(expected);
+  }
+);
+
+it("removes the shadow when a revealed flexible header scrolls offscreen", async ({
   page,
   openFixture,
 }) => {
-  await openFixture("variant=medium&subtitle&standalone");
-  const readColor = (selector: string) =>
-    page.locator(selector).evaluate((el) => getComputedStyle(el).color);
-  expect(await readColor("#back")).toBe(await readColor("#title"));
-  expect(await readColor("#save")).toBe(await readColor(".q-header-title__subtitle"));
-  expect(await readColor("#back")).not.toBe(await readColor("#save"));
-  await openFixture("variant=medium&colored&standalone");
-  expect(await readColor("#back")).toBe("rgb(18, 52, 86)");
+  await openFixture("variant=medium&reveal&static");
+  const header = page.locator("#header");
+  const readShadow = () => header.evaluate((element) => getComputedStyle(element).boxShadow);
+
+  await scrollTo(page, 490);
+  await expect
+    .poll(() => header.evaluate((element) => element.getBoundingClientRect().bottom))
+    .toBe(0);
+  expect(await readShadow()).toBe("none");
+  await scrollTo(page, 200);
+  await expect
+    .poll(() => header.evaluate((element) => element.getBoundingClientRect().top))
+    .toBe(0);
+  expect(await readShadow()).not.toBe("none");
 });
 
 it("collapses until the scroll reaches the top, preserving actions and the subtitle", async ({
@@ -361,7 +402,7 @@ it("changes the scrolled surface independently of optional collapse", async ({
   page,
   openFixture,
 }) => {
-  for (const variant of ["medium", "large"]) {
+  for (const variant of ["small", "medium", "large"]) {
     await openFixture(`variant=${variant}&static`);
     await page.locator("#header").evaluate((el) => {
       el.style.setProperty("--surface", "rgb(10, 20, 30)");
@@ -479,6 +520,38 @@ it("grows small subtitle bars with enlarged text and keeps content below them", 
       true
     );
   }
+});
+
+it("keeps the header visible when reveal is re-enabled below its threshold", async ({
+  page,
+  openFixture,
+}) => {
+  await openFixture("variant=small&reveal");
+  const scrollArea = page.locator(".q-layout__content");
+  const content = page.locator("#content");
+  await content.evaluate((el) => (el.style.height = "490px"));
+
+  // Hiding the bar clamps the scroll position below the 96px threshold.
+  await scrollTo(page, 400);
+  await expect.poll(() => readLayoutOffset(page)).toBe(0);
+  await expect.poll(() => scrollArea.evaluate((el) => el.scrollTop)).toBe(90);
+
+  const toggleReveal = page.locator("#toggle-reveal");
+  await toggleReveal.click();
+  await expect.poll(() => readLayoutOffset(page)).toBe(64);
+
+  // Shortening the content clamps it again while reveal is disabled.
+  await content.evaluate((el) => (el.style.height = "420px"));
+  await expect.poll(() => scrollArea.evaluate((el) => el.scrollTop)).toBe(84);
+  await toggleReveal.click();
+  await expect
+    .poll(() =>
+      scrollArea.evaluate((el) => ({
+        offset: getComputedStyle(el).marginTop,
+        position: el.scrollTop,
+      }))
+    )
+    .toEqual({ offset: "64px", position: 84 });
 });
 
 it("preserves custom small heights and reveal, and supports centered flexible titles", async ({
