@@ -41,6 +41,15 @@ jobs:
           tar -xzf "$RUNNER_TEMP/cargo-audit.tgz" -C "$RUNNER_TEMP"
           printf '%s\n' "$RUNNER_TEMP/$auditArchive" >> "$GITHUB_PATH"
 
+      - name: Fetch RustSec database revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --proto '=https' --max-time 30 --max-filesize 1048576 \
+            --retry 3 --retry-max-time 60 --header "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/RustSec/advisory-db/commits/HEAD \
+            --output "$RUNNER_TEMP/rustsec-commit.json"
+
       - name: Audit locked Rust dependencies
         run: |
           auditWorkDirectory="$RUNNER_TEMP/rustsec"
@@ -48,13 +57,11 @@ jobs:
           mkdir -p "$auditWorkDirectory/database" "$auditReportDirectory"
           cp docgen/Cargo.lock "$auditWorkDirectory/Cargo.lock"
 
-          curl --fail --silent --show-error --proto '=https' --max-time 30 --max-filesize 1048576 \
-            https://api.github.com/repos/RustSec/advisory-db/commits/HEAD \
-            --output "$auditWorkDirectory/commit.json"
-          databaseCommit=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' "$auditWorkDirectory/commit.json")
+          databaseCommit=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' "$RUNNER_TEMP/rustsec-commit.json")
           printf '%s\n' "$databaseCommit" > "$auditReportDirectory/database-commit.txt"
 
           curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 16777216 \
+            --retry 2 --retry-max-time 60 \
             "https://codeload.github.com/RustSec/advisory-db/tar.gz/$databaseCommit" \
             --output "$auditWorkDirectory/database.tar.gz"
           sha256sum "$auditWorkDirectory/database.tar.gz" "$auditWorkDirectory/Cargo.lock" \
