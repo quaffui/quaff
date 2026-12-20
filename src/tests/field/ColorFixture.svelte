@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import QTheme from "#classes/QTheme.svelte.js";
   import QIconBtn from "#components/button/QIconBtn.svelte";
   import QIcon from "#components/icon/QIcon.svelte";
   import QInput from "#components/input/QInput.svelte";
@@ -7,6 +8,7 @@
 
   let { query = "" }: { query?: string } = $props();
   const params = new URLSearchParams(untrack(() => query));
+  const contrast = params.get("contrast");
   const RED_IMAGE =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='red' d='M0 0h1v1H0z'/%3E%3C/svg%3E";
   const fieldProps = {
@@ -18,6 +20,12 @@
     error: params.has("error"),
     disabled: params.has("disabled"),
   };
+
+  onMount(() => {
+    if (contrast !== null) {
+      QTheme.setContrastLevel(Number(contrast));
+    }
+  });
 </script>
 
 {#snippet prepend()}
@@ -41,7 +49,12 @@
   <QInput outlined label="Extra address" />
 {/snippet}
 
-<main style="background: var(--secondary-container); padding: 32px; width: 400px;">
+<main
+  style="padding: 32px; width: 400px;"
+  style:background={contrast === null
+    ? "var(--secondary-container)"
+    : "var(--surface-container-lowest)"}
+>
   {#if params.has("empty")}
     <QInput filled aria-label="Address" disabled={fieldProps.disabled} />
   {:else if params.has("image-buttons")}

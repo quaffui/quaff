@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import { settleAnimations } from "../support/animations";
 import { createComponentTest } from "../support/browserTest";
+import { readTextContrast } from "../support/cssColor";
 import type { Page } from "playwright";
 
 const it = createComponentTest({
@@ -35,6 +36,7 @@ async function readFieldColors(page: Page, scope?: string) {
     const aliases: Record<string, string> = {
       transparent: "transparent",
       GrayText: "GrayText",
+      "hovered-error": "color-mix(in srgb, var(--on-surface) 8%, var(--error))",
       "disabled-content": "color-mix(in srgb, var(--on-surface) 38%, transparent)",
       "disabled-outline": "color-mix(in srgb, var(--on-surface) 12%, transparent)",
     };
@@ -45,7 +47,6 @@ async function readFieldColors(page: Page, scope?: string) {
       "outline",
       "primary",
       "error",
-      "on-error-container",
       "tertiary",
       "surface-container",
       "surface-container-highest",
@@ -169,9 +170,9 @@ it.for(CASES)(
     await wrapper.hover();
     expect.soft(await readFieldColors(page)).toMatchObject({
       ...error,
-      label: "on-error-container",
-      line: "on-error-container",
-      [trailingIcon]: "on-error-container",
+      label: "hovered-error",
+      line: "hovered-error",
+      [trailingIcon]: "hovered-error",
     });
     await input.focus();
     expect.soft(await readFieldColors(page)).toMatchObject({
@@ -192,6 +193,30 @@ it.for(CASES)(
       line: filled ? disabled : "disabled-outline",
       [trailingIcon]: disabled,
     });
+  }
+);
+
+it.for(CASES)(
+  "keeps hovered error labels readable on the $theme $variant $field",
+  async ({ theme, variant, field }, { page, openFixture }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const root = page.locator(".q-field");
+    const label = page.locator(".q-field__label-text");
+
+    for (const contrast of [0, 0.5, 1]) {
+      await openFixture(`${field}&${variant}&error&contrast=${contrast}`);
+      await page.locator(".q-field__wrapper").hover();
+      await settleAnimations(root);
+      expect
+        .soft(await readTextContrast(label), `hover at ${contrast}`)
+        .toBeGreaterThanOrEqual(4.5);
+
+      await page.locator("input").focus();
+      await settleAnimations(root);
+      expect
+        .soft(await readTextContrast(label), `focused hover at ${contrast}`)
+        .toBeGreaterThanOrEqual(4.5);
+    }
   }
 );
 
@@ -275,12 +300,16 @@ it.for(THEMES)(
   async (theme, { page, openFixture }) => {
     await page.emulateMedia({ colorScheme: theme });
     await openFixture("input&filled&error");
-    await expectPaintedColor(page, "var(--surface-container-highest)");
+    const surface = "var(--surface-container-highest)";
+    const hovered = `color-mix(in srgb, var(--on-surface) 8%, ${surface})`;
+    await expectPaintedColor(page, surface);
     await page.locator(".q-field__wrapper").hover();
-    await expectPaintedColor(
-      page,
-      "color-mix(in srgb, var(--on-surface) 8%, var(--surface-container-highest))"
-    );
+    await expectPaintedColor(page, hovered);
+    await page.locator("input").focus();
+    await expectPaintedColor(page, surface);
+    await page.locator("input").blur();
+    await expectPaintedColor(page, hovered);
+
     await openFixture("select&filled&disabled");
     await page.locator(".q-field__wrapper").hover();
     await expectPaintedColor(page, "color-mix(in srgb, var(--on-surface) 4%, transparent)");
