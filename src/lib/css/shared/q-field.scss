@@ -60,7 +60,8 @@
       }
 
       &.q-field--error #{$own-control}:hover {
-        --decorator-color: var(--on-error-container);
+        // Fields use neutral surfaces. Match the filled hover layer to keep the error legible.
+        --decorator-color: color-mix(in srgb, var(--on-surface) 8%, var(--error));
         --q-field-label-color: var(--decorator-color);
       }
     }
@@ -113,7 +114,8 @@
   }
 
   @media (hover: hover) {
-    &--filled:not(&--disabled) #{$own-wrapper}:hover {
+    // Focus restores the plain error color, so restore its background too.
+    &--filled:not(&--disabled, :where(&--focus#{&}--error)) #{$own-wrapper}:hover {
       background-color: color-mix(in srgb, var(--on-surface) 8%, var(--surface-container-highest));
     }
   }
