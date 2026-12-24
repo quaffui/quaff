@@ -132,6 +132,15 @@
     outline: 3px solid var(--secondary);
   }
 
+  // Without a selection indicator, the state layer sits directly on the surface.
+  &:not(.q-nav-item--active, [aria-disabled="true"]) {
+    --ripple-color: var(--q-nav-item-state-layer-color, var(--on-surface));
+
+    & > .q-nav-item__target::after {
+      background-color: var(--q-nav-item-state-layer-color, var(--on-surface));
+    }
+  }
+
   &.q-nav-item--active {
     color: var(--secondary);
 
@@ -158,6 +167,11 @@
   flex: 0 1 auto;
   min-width: 80px;
   padding-block: 12px;
+
+  // Horizontal items put both the label and the icon inside the indicator.
+  &.q-nav-item--active:not([aria-disabled="true"]) {
+    color: var(--on-secondary-container);
+  }
 
   & > .q-nav-item__target {
     display: flex;
@@ -258,14 +272,6 @@
     letter-spacing: inherit;
   }
 
-  &:not(.q-nav-item--active, [aria-disabled="true"]) {
-    --ripple-color: var(--q-nav-item-state-layer-color, var(--on-surface));
-
-    & > .q-nav-item__target::after {
-      background-color: var(--q-nav-item-state-layer-color, var(--on-surface));
-    }
-  }
-
   &.q-nav-item--active:not([aria-disabled="true"]) {
     color: var(--on-secondary-container);
     font-weight: 700;
@@ -285,6 +291,10 @@
     color: var(--on-surface-variant);
     background-color: transparent;
     forced-color-adjust: auto;
+  }
+
+  &.q-nav-item--active:not([aria-disabled="true"]) .q-nav-item__badge:not(:empty) {
+    color: inherit;
   }
 }
 
