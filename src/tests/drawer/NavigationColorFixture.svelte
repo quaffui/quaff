@@ -5,6 +5,7 @@
   import QItem from "#components/list/QItem.svelte";
   import QItemSection from "#components/list/QItemSection.svelte";
   import QList from "#components/list/QList.svelte";
+  import QNavbar from "#components/navbar/QNavbar.svelte";
   import QNavItem from "#components/nav-item/QNavItem.svelte";
   import QRailbar from "#components/railbar/QRailbar.svelte";
 
@@ -16,11 +17,19 @@
     if (params.has("monochrome")) {
       QTheme.setThemeVariant("monochrome");
       QTheme.setContrastLevel(1);
+    } else if (params.has("contrast")) {
+      QTheme.setContrastLevel(Number(params.get("contrast")));
     }
   });
 </script>
 
-{#if params.has("rail")}
+{#if params.has("bar")}
+  <QNavbar horizontal={params.has("horizontal")}>
+    {@render inbox()}
+    <QNavItem icon="edit" label="Drafts" />
+    <QNavItem icon="send" label="Sent" />
+  </QNavbar>
+{:else if params.has("rail")}
   <QRailbar expanded={!params.has("collapsed")}>
     {@render inbox()}
   </QRailbar>
@@ -56,7 +65,13 @@
 {/if}
 
 {#snippet inbox()}
-  <QNavItem id="inbox" icon="inbox" label="Inbox" active={params.has("active")}>
+  <QNavItem
+    id="inbox"
+    icon="inbox"
+    label="Inbox"
+    active={params.has("active")}
+    noRipple={params.has("no-ripple")}
+  >
     {#snippet badge()}3{/snippet}
   </QNavItem>
 {/snippet}
