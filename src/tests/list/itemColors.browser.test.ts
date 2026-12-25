@@ -17,6 +17,10 @@ const it = createComponentTest({
   pageOptions: { reducedMotion: "reduce" },
 });
 
+function readBackground(row: Locator) {
+  return row.evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
 function readForegrounds(row: Locator) {
   return row
     .locator(".q-icon, .q-item__section--headline")
@@ -36,6 +40,35 @@ function readImageOpacities(root: Locator) {
     })
   );
 }
+
+it.for(["light", "dark"] as const)(
+  "keeps baseline menu selections visible when disabled in %s mode",
+  async (theme, { page, openFixture }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await openFixture("standard");
+    await page.getByText("Open menu").click();
+
+    const enabled = page.locator("#menu-enabled");
+    const disabled = page.locator("#menu-selected");
+    const unselected = page.locator("#menu-unselected");
+    const fill = await resolveCssColor(page, "var(--surface-container-highest)");
+    const text = await resolveCssColor(page, "var(--on-surface)");
+    const disabledFill = await resolveCssColor(
+      page,
+      "color-mix(in srgb, var(--surface-container-highest) 38%, transparent)"
+    );
+    const disabledText = await resolveCssColor(
+      page,
+      "color-mix(in srgb, var(--on-surface) 38%, transparent)"
+    );
+
+    expect.soft(await readBackground(enabled)).toBe(fill);
+    expect.soft(await readForegrounds(enabled)).toEqual(Array(3).fill(text));
+    expect.soft(await readBackground(disabled)).toBe(disabledFill);
+    expect.soft(await readForegrounds(disabled)).toEqual(Array(3).fill(disabledText));
+    expect(await readBackground(unselected)).toBe(await resolveCssColor(page, "transparent"));
+  }
+);
 
 it.for(["light", "dark"] as const)(
   "preserves the selected colors on a disabled expressive menu item in %s mode",
@@ -58,9 +91,7 @@ it.for(["light", "dark"] as const)(
       "color-mix(in srgb, var(--on-surface) 38%, transparent)"
     );
 
-    expect
-      .soft(await selected.evaluate((element) => getComputedStyle(element).backgroundColor))
-      .toBe(selectedFill);
+    expect.soft(await readBackground(selected)).toBe(selectedFill);
     expect.soft(await readForegrounds(selected)).toEqual(Array(3).fill(selectedText));
     expect(await readForegrounds(page.locator("#menu-unselected"))).toEqual(
       Array(3).fill(disabledText)
@@ -93,9 +124,7 @@ it("dims the foreground supplied by activeStyle on a disabled selected menu item
   await page.getByText("Open menu").click();
   const row = page.locator("#menu-selected");
   const expected = await resolveCssColor(page, "color-mix(in srgb, #5d4789 38%, transparent)");
-  expect(await row.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-    "rgb(255, 255, 255)"
-  );
+  expect(await readBackground(row)).toBe("rgb(255, 255, 255)");
   expect(await readForegrounds(row)).toEqual(Array(3).fill(expected));
 });
 

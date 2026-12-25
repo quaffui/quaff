@@ -51,6 +51,8 @@
     padding-block: 8px;
 
     > .q-item {
+      $selected-background: var(--q-menu-selected-background, var(--surface-container-highest));
+
       --q-menu-item-inset: 12px;
       min-height: 48px;
       padding-inline: var(--q-menu-item-inset);
@@ -60,12 +62,16 @@
       }
 
       &.q-item--active:not([aria-disabled]) {
-        background-color: var(--q-menu-selected-background, var(--secondary-container));
-        color: var(--q-menu-selected-color, var(--on-secondary-container));
+        background-color: $selected-background;
+        color: var(--q-menu-selected-color, var(--on-surface));
 
         :is(.q-item__section, .q-item__section--headline) {
           color: inherit;
         }
+      }
+
+      &.q-item--active[aria-disabled] {
+        background-color: mixins.with-alpha($selected-background, 38%);
       }
     }
   }
