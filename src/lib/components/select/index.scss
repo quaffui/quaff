@@ -48,9 +48,12 @@
   }
 
   &__menu {
-    --q-menu-selected-background: var(--surface-container-highest);
-    --q-menu-selected-color: var(--on-surface);
     max-height: min(50vh, 320px);
+
+    &:where(:not(.q-menu--expressive)) {
+      --q-menu-selected-background: var(--surface-container-highest);
+      --q-menu-selected-color: var(--on-surface);
+    }
 
     // DOM focus stays on the combobox. Use the item's own state layer for keyboard navigation.
     .q-select__option--focused:not(:hover)::after {

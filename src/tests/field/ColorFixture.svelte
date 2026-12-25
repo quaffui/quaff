@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import QTheme from "#classes/QTheme.svelte.js";
+  import Quaff from "#classes/Quaff.svelte.js";
   import QIconBtn from "#components/button/QIconBtn.svelte";
   import QIcon from "#components/icon/QIcon.svelte";
   import QInput from "#components/input/QInput.svelte";
@@ -20,6 +21,10 @@
     error: params.has("error"),
     disabled: params.has("disabled"),
   };
+
+  if (params.has("expressive")) {
+    Quaff.init({ expressive: true });
+  }
 
   onMount(() => {
     if (contrast !== null) {

@@ -48,7 +48,10 @@ async function readFieldColors(page: Page, scope?: string) {
       "primary",
       "error",
       "tertiary",
+      "tertiary-container",
+      "on-tertiary-container",
       "surface-container",
+      "surface-container-low",
       "surface-container-highest",
       ...Object.keys(aliases),
     ]) {
@@ -358,6 +361,36 @@ it.for(THEMES)(
     expect(await options.getByRole("option", { name: "Office" }).isVisible()).toBe(true);
     await input.press("Enter");
     expect(await input.inputValue()).toBe("Office");
+  }
+);
+
+it.for(THEMES)(
+  "uses expressive menu colors for selected options in %s mode",
+  async (theme, { page, openFixture }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await openFixture("select&expressive");
+    const input = page.getByRole("combobox");
+    await input.press("Enter");
+    await settleAnimations(page.getByRole("listbox"));
+
+    const menu = {
+      menu: "surface-container-low",
+      selectedFill: "tertiary-container",
+      selectedLabel: "on-tertiary-container",
+      stateOpacity: "0.1",
+    };
+    expect(await readFieldColors(page)).toMatchObject({
+      ...menu,
+      focusedFill: menu.selectedFill,
+      stateLayer: menu.selectedLabel,
+    });
+
+    await input.press("ArrowDown");
+    expect(await readFieldColors(page)).toMatchObject({
+      ...menu,
+      focusedFill: "transparent",
+      stateLayer: "on-surface",
+    });
   }
 );
 
