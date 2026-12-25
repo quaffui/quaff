@@ -28,7 +28,7 @@
     <QTime
       aria-label="Open picker"
       locale="en-US"
-      value="09:30"
+      value={params.get("value") ?? "09:30"}
       defaultMode={params.has("input") ? "input" : "dial"}
     />
   {:else}
