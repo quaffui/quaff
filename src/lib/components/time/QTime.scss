@@ -1,6 +1,20 @@
 @use "$css/mixins";
 @use "$css/variables";
 
+@property --q-time-hand-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --q-time-hand-length {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+$hand-radius: 24px;
+
 @mixin state-layer {
   --q-time-state-layer-color: var(--on-surface);
   --q-time-state-layer-opacity: 0%;
@@ -281,6 +295,11 @@
     direction: ltr;
     touch-action: none;
     user-select: none;
+
+    // Keep the label colors aligned with the hand as it moves.
+    transition-property: --q-time-hand-angle, --q-time-hand-length;
+    transition-duration: var(--motion-duration, variables.$speed2);
+    transition-timing-function: cubic-bezier(0.445, 0.05, 0.55, 0.95);
   }
 
   &__dial-option {
@@ -307,39 +326,50 @@
       z-index: 4;
       color: var(--on-primary);
     }
+
+    @media screen and (forced-colors: none) {
+      &[data-minute] {
+        // Either neighboring label can overlap the hand. Locate its center relative to each label.
+        $hand-x: calc(sin(var(--q-time-hand-angle)) * var(--q-time-hand-length));
+        $hand-y: calc(cos(var(--q-time-hand-angle)) * var(--q-time-hand-length));
+        $x: calc(50% + $hand-x - sin(var(--angle)) * var(--radius));
+        $y: calc(50% - $hand-y + cos(var(--angle)) * var(--radius));
+
+        background-image: radial-gradient(
+          circle $hand-radius at $x $y,
+          var(--on-primary) 100%,
+          var(--on-surface) 100%
+        );
+        background-clip: text;
+        color: transparent;
+      }
+    }
   }
 
   &__track {
     position: absolute;
-    inset-block-start: calc(50% - var(--hand-length));
+    inset-block-start: calc(50% - var(--q-time-hand-length));
     inset-inline-start: calc(50% - 1px);
     z-index: 1;
     width: 2px;
-    height: var(--hand-length);
+    height: var(--q-time-hand-length);
     background-color: var(--primary);
     pointer-events: none;
-    transform: rotate(var(--angle));
+    transform: rotate(var(--q-time-hand-angle));
     transform-origin: 50% 100%;
-    transition:
-      inset-block-start var(--motion-duration, variables.$speed2)
-        cubic-bezier(0.445, 0.05, 0.55, 0.95),
-      height var(--motion-duration, variables.$speed2) cubic-bezier(0.445, 0.05, 0.55, 0.95),
-      transform var(--motion-duration, variables.$speed2) cubic-bezier(0.445, 0.05, 0.55, 0.95);
   }
 
   &__hand {
     position: absolute;
-    inset-block-start: calc(50% - 24px);
-    inset-inline-start: calc(50% - 24px);
+    inset-block-start: calc(50% - $hand-radius);
+    inset-inline-start: calc(50% - $hand-radius);
     z-index: 2;
-    width: 48px;
-    height: 48px;
+    width: 2 * $hand-radius;
+    height: 2 * $hand-radius;
     border-radius: 50%;
     background-color: var(--primary);
     pointer-events: none;
-    transform: rotate(var(--angle)) translateY(calc(0px - var(--hand-length)));
-    transition: transform var(--motion-duration, variables.$speed2)
-      cubic-bezier(0.445, 0.05, 0.55, 0.95);
+    transform: rotate(var(--q-time-hand-angle)) translateY(calc(0px - var(--q-time-hand-length)));
   }
 
   &__center {
@@ -574,8 +604,7 @@
     &__period-option,
     &__period-option::after,
     &__dial-option::after,
-    &__track,
-    &__hand,
+    &__dial,
     &__input-control {
       transition: none;
     }

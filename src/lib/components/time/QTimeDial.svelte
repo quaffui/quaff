@@ -252,8 +252,7 @@
 
   Q.classes("q-time__dial-option", {
     bemClasses: {
-      // A precise minute hand can overlap the nearest five-minute label without selecting it.
-      selected: option.selected || (option.part === "minute" && option.roving),
+      selected: option.selected,
     },
   });
 </script>
@@ -264,23 +263,17 @@
   aria-label={picker.activePart === "hour"
     ? picker.resolvedLabels.selectHour
     : picker.resolvedLabels.selectMinute}
-  style={`--motion-duration: ${motionDuration}ms;`}
+  style:--motion-duration="{motionDuration}ms"
+  style:--q-time-hand-angle="{visualAngle}deg"
+  style:--q-time-hand-length="{handLength}px"
   onpointerdown={handlePointerdown}
   onpointermove={handlePointermove}
   onpointerup={handlePointerup}
   onpointercancel={handlePointercancel}
   onlostpointercapture={handlePointercancel}
 >
-  <span
-    class="q-time__track"
-    aria-hidden="true"
-    style={`--angle: ${visualAngle}deg; --hand-length: ${handLength}px;`}
-  ></span>
-  <span
-    class="q-time__hand"
-    aria-hidden="true"
-    style={`--angle: ${visualAngle}deg; --hand-length: ${handLength}px;`}
-  ></span>
+  <span class="q-time__track" aria-hidden="true"></span>
+  <span class="q-time__hand" aria-hidden="true"></span>
   <span class="q-time__center" aria-hidden="true"></span>
 
   {#each options as option, optionIndex (`${option.part}-${optionIndex}`)}

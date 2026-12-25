@@ -57,6 +57,62 @@ async function expectHoverLayer(element: Locator, color: string) {
   await expect.poll(readOpacity).toBe("0");
 }
 
+// Sum the red and green ink on each half of 00 so the check is independent of glyph shape.
+async function readMinuteDigitColors(option: Locator) {
+  const png = (await option.screenshot()).toString("base64");
+
+  return option.page().evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    const ink = [0, 0];
+
+    for (let i = 0; i < pixels.length; i += 4) {
+      const x = (i / 4) % image.width;
+      const digit = x < image.width / 2 ? 0 : 1;
+      ink[digit] += pixels[i] - pixels[i + 1];
+    }
+
+    return ink.map((balance) => {
+      if (balance === 0) {
+        return "missing";
+      }
+
+      return balance > 0 ? "on-primary" : "on-surface";
+    });
+  }, png);
+}
+
+it.for([
+  { minute: "02", colors: ["on-surface", "on-primary"] },
+  { minute: "58", colors: ["on-primary", "on-surface"] },
+  { minute: "00", colors: ["on-primary", "on-primary"] },
+])(
+  "paints 00 where the minute hand overlaps it at 09:$minute",
+  async ({ minute, colors }, { page, openFixture }) => {
+    await openFixture(`time&value=09:${minute}`);
+    await page.addStyleTag({
+      content: `.q-time__dial {
+        --primary: black;
+        --surface-container-highest: black;
+        --on-primary: red;
+        --on-surface: lime;
+      }`,
+    });
+    await page.getByRole("radio", { name: /^Select minute/ }).click();
+    const zero = page.locator('[data-minute="0"]');
+    expect(await zero.getAttribute("tabindex")).toBe("0");
+    expect(await zero.getAttribute("aria-pressed")).toBe(String(minute === "00"));
+    expect(await readMinuteDigitColors(zero)).toEqual(colors);
+  }
+);
+
 describe.each(["light", "dark"] as const)("%s theme", (colorScheme) => {
   it.beforeEach(async ({ page }) => {
     await page.emulateMedia({ colorScheme });
