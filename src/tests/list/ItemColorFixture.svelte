@@ -12,6 +12,10 @@
   let { query = "" }: { query?: string } = $props();
   const params = new URLSearchParams(untrack(() => query));
   const expressive = !params.has("standard");
+  let overrideColor = $state(false);
+  const activeStyle = $derived(
+    overrideColor ? "color: white" : (params.get("activeStyle") ?? undefined)
+  );
   const IMAGE =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='red' d='M0 0h1v1H0z'/%3E%3C/svg%3E";
   let target = $state<HTMLButtonElement>();
@@ -60,13 +64,85 @@
 <QMenu
   {target}
   bind:value={open}
+  autoClose={false}
   {expressive}
   style={params.has("currentColor")
     ? "color: #204060; --on-tertiary-container: currentColor"
     : undefined}
 >
-  <QList>
-    <QItem active id="menu-enabled">{@render sections()}</QItem>
+  <QList
+    expressive={params.has("expressiveList")}
+    activeClass={params.get("activeClass") ?? undefined}
+  >
+    <QItem
+      active
+      clickable
+      id="menu-enabled"
+      {activeStyle}
+      onclick={() => (overrideColor = !overrideColor)}
+    >
+      {@render sections()}
+    </QItem>
+    <QItem active {activeStyle}>
+      <div id="menu-wrapped" style="display: contents">{@render sections()}</div>
+      <QItemSection type="side">
+        <span id="menu-side-text">More</span>
+        <QList>
+          <QItem id="menu-nested-enabled">{@render sections()}</QItem>
+          <QItem disabled id="menu-nested-disabled">{@render sections()}</QItem>
+        </QList>
+      </QItemSection>
+    </QItem>
+    <QItem active id="menu-actions" {activeStyle}>
+      <QItemSection action>
+        {#snippet leading()}<QIcon name="home" />{/snippet}
+        Saved
+      </QItemSection>
+      <QItemSection type="side" action aria-label="Settings">
+        <QIcon name="settings" />
+      </QItemSection>
+    </QItem>
+    <QItem active id="menu-side" {activeStyle}>
+      Saved
+      <QItemSection type="side" action aria-label="Settings">
+        <QIcon name="settings" />
+      </QItemSection>
+    </QItem>
+    <QItem
+      active
+      id="menu-wrapped-actions"
+      class="context-menu-item"
+      activeStyle={activeStyle ?? "background-color: transparent"}
+    >
+      <QItemSection action>
+        {#snippet leading()}<span><QIcon name="home" /></span>{/snippet}
+        Saved
+      </QItemSection>
+      <QItemSection type="side" action aria-label="Settings">
+        <span class="row"><QIcon name="settings" /></span>
+      </QItemSection>
+    </QItem>
+    <QItem active id="menu-components">
+      <QItemSection action>
+        {#snippet leading()}<QAvatar><QIcon name="home" /></QAvatar>{/snippet}
+        Profile
+      </QItemSection>
+      <QItemSection type="side">
+        <QChip label="Share" icon="share" />
+        <button type="button" aria-label="Edit" style="color: var(--error)">
+          <QIcon name="edit" />
+        </button>
+      </QItemSection>
+    </QItem>
+    <QItem active id="menu-colors">
+      <div style="color: var(--error)">{@render sections()}</div>
+      <QItemSection type="side" class="text-error"><QIcon name="edit" /></QItemSection>
+    </QItem>
+    <QItem active id="menu-plain" {activeStyle} style="border-left: 2px solid currentColor">
+      <svg fill="currentColor" width="10" height="10"><circle cx="5" cy="5" r="4" /></svg>
+      <QIcon><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg></QIcon>
+      Saved
+    </QItem>
     <QItem
       active
       disabled

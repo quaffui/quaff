@@ -15,10 +15,12 @@ $surface-roles: (
   }
 
   .#{$role} {
+    --q-text-color: currentColor;
     color: var(--on-surface);
   }
 
   .text-#{$role} {
+    --q-text-color: currentColor;
     color: var(--#{$role});
   }
 

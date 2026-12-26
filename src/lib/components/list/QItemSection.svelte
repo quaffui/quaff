@@ -75,7 +75,7 @@ The QItemSection component is used inside QItem to separate different types of i
       multiline: lineCount > 1,
       "three-line": lineCount > 2,
     },
-    classes: [props.class],
+    classes: [props.class, inMenu && type === "side" && ctx.activeClass],
   });
 </script>
 
@@ -95,7 +95,9 @@ The QItemSection component is used inside QItem to separate different types of i
   {/if}
   {#if type === "content"}
     {#if action && leading}
-      <div class="q-item__section--action-leading">{@render leading()}</div>
+      <div class={["q-item__section--action-leading", inMenu && ctx.activeClass]}>
+        {@render leading()}
+      </div>
       <div class="q-item__section q-item__section--content">{@render content()}</div>
     {:else}
       {@render content()}
