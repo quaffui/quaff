@@ -61,6 +61,10 @@
         {#snippet sectionDescription()}
           QMenu anchors popup content to a target. When placed inside a Quaff component, it uses the
           parent component as its target by default.
+          <p>
+            In non-expressive menus, use <code>--q-menu-selected-color</code> to style selected text
+            and icons together. <code>color</code> alone may leave icons unchanged.
+          </p>
         {/snippet}
 
         <QBtn label="Open menu" onclick={() => (isBasicMenuOpen = !isBasicMenuOpen)}>
@@ -69,7 +73,8 @@
               <QItem clickable>
                 <QItemSection>Profile</QItemSection>
               </QItem>
-              <QItem clickable>
+              <QItem active clickable>
+                <QItemSection type="icon"><QIcon name="check" /></QItemSection>
                 <QItemSection>Settings</QItemSection>
               </QItem>
               <QItem clickable>

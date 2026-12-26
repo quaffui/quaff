@@ -95,10 +95,14 @@ describe("CSS helpers", () => {
     ]) {
       expect(readDeclarations(`.${role}`)).toEqual({
         "background-color": `var(--${role})`,
+        "--q-text-color": "currentColor",
         color: "var(--on-surface)",
       });
       expect(readDeclarations(`.bg-${role}`)).toEqual({ "background-color": `var(--${role})` });
-      expect(readDeclarations(`.text-${role}`)).toEqual({ color: `var(--${role})` });
+      expect(readDeclarations(`.text-${role}`)).toEqual({
+        "--q-text-color": "currentColor",
+        color: `var(--${role})`,
+      });
       expect(readDeclarations(`.border-${role}`)).toEqual({ "border-color": `var(--${role})` });
     }
   });
