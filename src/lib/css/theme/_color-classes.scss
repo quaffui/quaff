@@ -63,6 +63,7 @@ $color-pairs: (
   }
 
   .text-#{$color} {
+    --q-text-color: currentColor;
     color: var(--#{$color}) !important;
   }
 

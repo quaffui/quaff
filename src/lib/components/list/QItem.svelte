@@ -17,6 +17,7 @@ The QItem component is generally used inside lists to display related pieces of 
 <script lang="ts">
   import { SvelteMap } from "svelte/reactivity";
   import { ripple } from "#helpers";
+  import { menuCtx } from "#internal/menuContext.js";
   import { getRouterInfo, handleActivationKeydown } from "#utils";
   import QSeparator from "../separator/QSeparator.svelte";
   import { listCtx } from "./QList.svelte";
@@ -49,6 +50,7 @@ The QItem component is generally used inside lists to display related pieces of 
   let nativeDragged = $state(false);
 
   const ctx = listCtx.assertGet("QItem should be used inside QList");
+  const inMenu = menuCtx.get();
   // #endregion: --- Reactive variables
 
   // #region:    --- Derived values
@@ -104,7 +106,8 @@ The QItem component is generally used inside lists to display related pieces of 
 
   // #region:    --- Context
   itemCtx.set({
-    activeClass,
+    // Keep selection styling on the row. Disabled sections supply their own dimmed colors.
+    activeClass: inMenu && disabled ? undefined : activeClass,
     registerSectionLineCount,
   });
   // #endregion: --- Context

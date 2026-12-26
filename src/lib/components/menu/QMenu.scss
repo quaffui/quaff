@@ -43,6 +43,8 @@
   }
 
   > .q-list {
+    // Only text colors inside this list should override its icon defaults.
+    --q-text-color: initial;
     align-items: stretch;
     justify-content: flex-start;
     width: max-content;
@@ -63,17 +65,18 @@
 
       &.q-item--active:not([aria-disabled]) {
         background-color: $selected-background;
-        color: var(--q-menu-selected-color, var(--on-surface));
-
-        :is(.q-item__section, .q-item__section--headline) {
-          color: inherit;
-        }
       }
 
       &.q-item--active[aria-disabled] {
         background-color: mixins.with-alpha($selected-background, 38%);
       }
     }
+  }
+
+  &:not(.q-menu--expressive) > .q-list > .q-item--active:not([aria-disabled]) {
+    // A baseline menu can contain an expressive list. Only keep explicit row colors.
+    --q-item-color: initial;
+    color: var(--q-item-color, var(--q-menu-selected-color, var(--on-surface)));
   }
 
   &--expressive {
@@ -134,6 +137,35 @@
         color: -disabled-item-color(mixins.with-alpha($foreground, 38%));
       }
     }
+  }
+}
+
+// Apply selection colors through wrappers, stopping at nested rows.
+@scope (.q-menu > .q-list > .q-item--active:not([aria-disabled])) to (.q-item) {
+  .q-list {
+    --q-item-color: initial;
+  }
+
+  .q-item__section,
+  .q-item__section--headline {
+    color: inherit;
+  }
+}
+
+// Match the start of an inline color declaration, leaving background-color alone.
+$inline-color: '[style^="color:" i], [style*="; color:" i]';
+$controls: "a, button, [role], [data-quaff]";
+$container: ":is([class], #{$controls}):not(.q-item__section, .q-item__section--action-leading)";
+
+// Put the default on icon slots so wrappers can supply a foreground through inheritance.
+// Stop at custom containers around sections and at nested controls.
+@scope (.q-menu:not(.q-menu--expressive) > .q-list > .q-item--active:not([aria-disabled], #{$inline-color})) to (#{$inline-color}, #{$container}) {
+  .q-item__section--icon,
+  .q-item__section--trailingIcon,
+  .q-item__section--action-leading,
+  .q-item__section--side:has(> .q-icon, > :not(#{$controls}) .q-icon) {
+    $icon-color: var(--q-menu-selected-color, var(--on-surface-variant));
+    color: var(--q-text-color, var(--q-item-color, $icon-color));
   }
 }
 
