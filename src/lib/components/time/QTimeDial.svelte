@@ -299,7 +299,7 @@
       onclick={(event) => handleOptionClick(event, option)}
       onkeydown={(event) => handleOptionKeydown(event, optionIndex)}
     >
-      {option.label}
+      <span>{option.label}</span>
     </button>
   {/each}
 </div>
