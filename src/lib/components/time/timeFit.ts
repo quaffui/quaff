@@ -6,7 +6,8 @@ export function measureTimeDial(picker: HTMLElement) {
   const labels = Array.from(
     picker.querySelectorAll<HTMLButtonElement>(".q-time__dial-option:not([inert])")
   ).map((option) => {
-    range.selectNodeContents(option);
+    // Measure the digits without the label span's extra line spacing.
+    range.selectNodeContents(option.firstElementChild ?? option);
     return { rect: range.getBoundingClientRect(), option };
   });
   const doLabelsFit = labels.every(({ rect, option }, index) => {

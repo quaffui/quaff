@@ -93,8 +93,9 @@ it.for([
   { minute: "02", colors: ["on-surface", "on-primary"] },
   { minute: "58", colors: ["on-primary", "on-surface"] },
   { minute: "00", colors: ["on-primary", "on-primary"] },
+  { minute: "30", colors: ["on-surface", "on-surface"] },
 ])(
-  "paints 00 where the minute hand overlaps it at 09:$minute",
+  "paints both digits of 00 relative to the minute hand at 09:$minute",
   async ({ minute, colors }, { page, openFixture }) => {
     await openFixture(`time&value=09:${minute}`);
     await page.addStyleTag({
@@ -107,7 +108,11 @@ it.for([
     });
     await page.getByRole("radio", { name: /^Select minute/ }).click();
     const zero = page.locator('[data-minute="0"]');
-    expect(await zero.getAttribute("tabindex")).toBe("0");
+    // Firefox paints no digits when the gradient is clipped directly on a native button.
+    expect(await zero.evaluate((button) => getComputedStyle(button).backgroundClip)).not.toBe(
+      "text"
+    );
+    expect(await zero.getAttribute("tabindex")).toBe(minute === "30" ? "-1" : "0");
     expect(await zero.getAttribute("aria-pressed")).toBe(String(minute === "00"));
     expect(await readMinuteDigitColors(zero)).toEqual(colors);
   }
