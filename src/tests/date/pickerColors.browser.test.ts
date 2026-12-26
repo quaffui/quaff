@@ -29,6 +29,12 @@ const it = createComponentTest({
 });
 
 const DISABLED_COLOR = "color-mix(in srgb, var(--on-surface) 38%, transparent)";
+const DIAL_COLORS = `.q-time__dial {
+  --primary: black;
+  --surface-container-highest: black;
+  --on-primary: red;
+  --on-surface: lime;
+}`;
 
 async function expectColor(
   element: Locator,
@@ -57,8 +63,8 @@ async function expectHoverLayer(element: Locator, color: string) {
   await expect.poll(readOpacity).toBe("0");
 }
 
-// Sum the red and green ink on each half of 00 so the check is independent of glyph shape.
-async function readMinuteDigitColors(option: Locator) {
+// Sum the red and green ink on each half of a two-digit label.
+async function readDialDigitColors(option: Locator) {
   const png = (await option.screenshot()).toString("base64");
 
   return option.page().evaluate(async (png) => {
@@ -89,6 +95,26 @@ async function readMinuteDigitColors(option: Locator) {
   }, png);
 }
 
+it("keeps hour colors under the hand while the keyboard selection moves ahead", async ({
+  page,
+  openFixture,
+}) => {
+  await openFixture("time&value=10:00");
+  // Hold the hand just past 10 while the selected hour advances to 11.
+  await page.addStyleTag({
+    content: `${DIAL_COLORS}
+      .q-time__dial { --q-time-hand-angle: 304deg !important; }
+      .q-time__dial-option { --q-time-state-layer-color: black; }`,
+  });
+  const ten = page.locator('[data-hour="10"]');
+  const eleven = page.locator('[data-hour="11"]');
+  await ten.press("ArrowRight");
+
+  expect(await eleven.getAttribute("aria-pressed")).toBe("true");
+  expect(await readDialDigitColors(ten)).toEqual(["on-primary", "on-primary"]);
+  expect(await readDialDigitColors(eleven)).toEqual(["on-surface", "on-surface"]);
+});
+
 it.for([
   { minute: "02", colors: ["on-surface", "on-primary"] },
   { minute: "58", colors: ["on-primary", "on-surface"] },
@@ -98,14 +124,7 @@ it.for([
   "paints both digits of 00 relative to the minute hand at 09:$minute",
   async ({ minute, colors }, { page, openFixture }) => {
     await openFixture(`time&value=09:${minute}`);
-    await page.addStyleTag({
-      content: `.q-time__dial {
-        --primary: black;
-        --surface-container-highest: black;
-        --on-primary: red;
-        --on-surface: lime;
-      }`,
-    });
+    await page.addStyleTag({ content: DIAL_COLORS });
     await page.getByRole("radio", { name: /^Select minute/ }).click();
     const zero = page.locator('[data-minute="0"]');
     // Firefox paints no digits when the gradient is clipped directly on a native button.
@@ -114,7 +133,7 @@ it.for([
     );
     expect(await zero.getAttribute("tabindex")).toBe(minute === "30" ? "-1" : "0");
     expect(await zero.getAttribute("aria-pressed")).toBe(String(minute === "00"));
-    expect(await readMinuteDigitColors(zero)).toEqual(colors);
+    expect(await readDialDigitColors(zero)).toEqual(colors);
   }
 );
 

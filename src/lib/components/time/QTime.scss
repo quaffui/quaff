@@ -329,8 +329,8 @@ $hand-radius: 24px;
 
     @media screen and (forced-colors: none) {
       // Firefox cannot clip the gradient to text directly on a button.
-      &[data-minute] > span {
-        // Either neighboring label can overlap the hand. Locate its center relative to each label.
+      > span {
+        // Locate the moving circle relative to each label, including the inner 24-hour ring.
         $hand-x: calc(sin(var(--q-time-hand-angle)) * var(--q-time-hand-length));
         $hand-y: calc(cos(var(--q-time-hand-angle)) * var(--q-time-hand-length));
         $x: calc(50% + $hand-x - sin(var(--angle)) * var(--radius));
