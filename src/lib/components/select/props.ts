@@ -102,6 +102,8 @@ export interface QSelectProps extends HTMLAttributes<HTMLDivElement> {
 
   /**
    * Called while typing so options can be filtered or loaded externally. Requires useInput.
+   * For asynchronous searches, await results before calling update().
+   * Updates from older or aborted searches are ignored.
    */
   onFilter?: (
     value: string,

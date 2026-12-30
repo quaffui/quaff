@@ -62,9 +62,10 @@
     "Tokyo",
   ];
 
-  function filterCities(value: string, update: QSelectFilterUpdate) {
-    update(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 180));
+  async function filterCities(value: string, update: QSelectFilterUpdate) {
+    await new Promise((resolve) => setTimeout(resolve, 180));
+
+    update(() => {
       const query = value.trim().toLowerCase();
       cityOptions = query
         ? allCities.filter((city) => city.toLowerCase().includes(query))
