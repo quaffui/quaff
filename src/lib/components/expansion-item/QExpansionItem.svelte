@@ -343,6 +343,7 @@ Expansion items reveal supporting content beneath a summary in a list. Group rel
       </QItem>
 
       <QIconBtn
+        type="button"
         class="q-expansion-item__toggle-icon"
         icon={separateToggleIcon}
         expressive={ctx.expressive}

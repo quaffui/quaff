@@ -202,6 +202,7 @@ Tables arrange records in rows and columns for comparison. Add sorting and forma
       >
       {#if lastPage > 1}
         <QBtn
+          type="button"
           icon="chevron_left"
           class="q-table__page-button"
           variant="flat"
@@ -210,6 +211,7 @@ Tables arrange records in rows and columns for comparison. Add sorting and forma
           onclick={() => page--}
         />
         <QBtn
+          type="button"
           icon="chevron_right"
           class="q-table__page-button"
           variant="flat"

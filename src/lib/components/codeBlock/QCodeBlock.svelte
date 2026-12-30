@@ -116,6 +116,7 @@
         <h4 class="q-ma-none">{title}</h4>
       {/if}
       <QBtn
+        type="button"
         class="border-{copyButton.color} text-{copyButton.color}"
         style="flex-shrink: 0"
         size="sm"

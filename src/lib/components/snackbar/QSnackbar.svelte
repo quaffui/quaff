@@ -167,6 +167,7 @@ Snackbars show brief updates without interrupting the current task. Display a me
         <div class="q-snackbar__controls">
           {#if action}
             <QBtn
+              type="button"
               class="q-snackbar__action"
               variant="flat"
               label={action.label}
@@ -176,6 +177,7 @@ Snackbars show brief updates without interrupting the current task. Display a me
 
           {#if dismissible}
             <QIconBtn
+              type="button"
               class="q-snackbar__close"
               variant="flat"
               icon="close"
