@@ -75,6 +75,10 @@ export function createFilterRunner({ onAbort, onDone }: FilterRunnerOptions) {
     let aborted = false;
 
     const update = (callbackFn: () => void | Promise<void>) => {
+      if (aborted || currentRun !== run) {
+        return;
+      }
+
       try {
         void Promise.resolve(callbackFn())
           .then(() => {
