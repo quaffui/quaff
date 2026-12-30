@@ -1,6 +1,7 @@
 <script lang="ts">
   import QIconBtn from "#components/button/QIconBtn.svelte";
   import QInput from "#components/input/QInput.svelte";
+  import { onFormReset } from "#internal/formReset.js";
   import { isActivationKey, type QEvent } from "#utils";
   import type { QDateFocus } from "./dateFocus";
   import type QDateState from "./dateState.svelte";
@@ -21,6 +22,7 @@
     disabled,
     inactive,
     toggle,
+    resetValue,
   }: {
     fieldProps: QDateInputProps;
     picker: QDateState;
@@ -33,6 +35,7 @@
     disabled: boolean;
     inactive: boolean;
     toggle: () => void;
+    resetValue: () => void;
   } = $props();
 
   const ariaLabel = $derived(fieldProps["aria-label"] ?? fieldProps.label ?? picker.triggerLabel);
@@ -80,7 +83,7 @@
 {/snippet}
 
 {#if composed}
-  <span class="q-date__trigger" style={fieldProps.style}>
+  <span class="q-date__trigger" style={fieldProps.style} {@attach onFormReset(resetValue)}>
     <QIconBtn
       class="q-date__trigger-button"
       id={triggerButtonId}
@@ -100,7 +103,9 @@
 {:else}
   <QInput
     {...fieldProps}
+    {@attach onFormReset(resetValue)}
     class={["q-date", fieldProps.class]}
+    defaultValue={picker.fieldDisplayValue}
     value={picker.fieldDisplayValue}
     id={inputId}
     append={calendarIcon}

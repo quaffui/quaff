@@ -9,6 +9,7 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
   import QInput from "#components/input/QInput.svelte";
   import { maskValue, unmaskValue } from "#components/input/mask.js";
   import QMenu from "#components/menu/QMenu.svelte";
+  import { onFormReset } from "#internal/formReset.js";
   import { useI18n } from "#internal/i18n.svelte.js";
   import QColorPanel from "./QColorPanel.svelte";
   import { formatColor, parseColor } from "./color";
@@ -38,13 +39,16 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
   const titleId = `q-color-title-${componentId}`;
   const errorId = `q-color-field-error-${componentId}`;
   let root: HTMLDivElement;
-  let fieldText = $state(untrack(() => formatFieldValue(value)));
-  let draft = $state(untrack(() => value));
-  let hasInputError = $state(untrack(() => !!value && !parseColor(value)));
+  const initialValue = untrack(() => value);
+  const defaultValue = initialValue ?? "";
+  let panelKey = $state(0);
+  let fieldText = $derived(formatFieldValue(value));
+  let draft = $state(initialValue);
   let wasOpen = false;
   let returnFocus: HTMLElement | undefined;
   const labels = $derived({ ...i18n.labels, ...providedLabels });
   const parsedValue = $derived(parseColor(value));
+  let hasInputError = $derived(!!value && !parsedValue);
   const preview = $derived(parsedValue ? formatColor(parsedValue, "rgb", alpha) : "transparent");
   const fieldError = $derived(fieldProps.error || hasInputError);
   const fieldDescription = $derived(
@@ -55,11 +59,6 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
   // #endregion: --- State
 
   // #region:    --- Effects
-  $effect(() => {
-    fieldText = formatFieldValue(value);
-    hasInputError = !!value && !parsedValue;
-  });
-
   $effect(() => {
     if (!inline) {
       root?.querySelector("input")?.setCustomValidity(hasInputError ? labels.invalidColor : "");
@@ -111,6 +110,12 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
   // #endregion: --- Methods
 
   // #region:    --- Functions
+  function resetColor() {
+    draft = initialValue;
+    applyDraft();
+    panelKey++;
+  }
+
   function formatFieldValue(nextValue: string | null | undefined) {
     const parsed = parseColor(nextValue);
     return fieldProps.mask && parsed
@@ -180,7 +185,7 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
   function applyDraft() {
     value = draft;
     fieldText = formatFieldValue(draft);
-    hasInputError = false;
+    hasInputError = !!value && !parsedValue;
     hide();
   }
   // #endregion: --- Functions
@@ -188,7 +193,7 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
   Q.classes("q-color-picker", { bemClasses: { inline, disabled, readonly }, classes: [userClass] });
 </script>
 
-<div bind:this={root} class="q-color-picker" {style} data-quaff>
+<div bind:this={root} class="q-color-picker" {style} data-quaff {@attach onFormReset(resetColor)}>
   {#if inline}
     <div
       class="q-color-picker__panel"
@@ -197,7 +202,9 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
       aria-label={fieldProps["aria-label"] ?? fieldProps.label ?? labels.chooseColor}
       aria-describedby={fieldProps["aria-describedby"]}
     >
-      <QColorPanel bind:value {format} {alpha} {disabled} {readonly} {labels} />
+      {#key panelKey}
+        <QColorPanel bind:value {format} {alpha} {disabled} {readonly} {labels} />
+      {/key}
     </div>
   {:else}
     <QInput
@@ -271,6 +278,7 @@ Color pickers support visual selection and precise HEX or RGB entry. Display the
     </QMenu>
   {/if}
   {#if name}
-    <input type="hidden" {name} {value} {disabled} />
+    <!-- A hidden textarea has a reset default and keeps Enter-to-submit working. -->
+    <textarea hidden readonly {name} {disabled} {defaultValue} value={value ?? ""}></textarea>
   {/if}
 </div>

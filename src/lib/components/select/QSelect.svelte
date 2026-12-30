@@ -4,7 +4,8 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
 -->
 
 <script lang="ts">
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
+  import { onFormReset } from "#internal/formReset.js";
   import QFieldMessage from "#internal/QFieldMessage.svelte";
   import { useI18n } from "#internal/i18n.svelte.js";
   import { isActivationKey, type QEvent } from "#utils";
@@ -66,6 +67,11 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
 
   // #region:    --- Non-reactive variables
   const id = $props.id();
+  const initialValue = untrack(() => (Array.isArray(value) ? [...value] : value));
+  const reset = onFormReset(() => {
+    hideMenu();
+    value = initialValue;
+  });
   const messageId = `q-select-${id}-message`;
   const inputId = `q-select__input-${id}`;
   const listboxId = `q-select__listbox-${id}`;
@@ -419,8 +425,10 @@ Select fields let users choose one or more values from a dropdown. Typing and fi
         {/if}
 
         <input
+          {@attach reset}
           id={inputId}
           class="q-field__input q-select__input"
+          defaultValue={currentDisplayValue}
           value={inputValue}
           placeholder=""
           role="combobox"

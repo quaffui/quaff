@@ -57,6 +57,7 @@ Date pickers support single dates and ranges through a calendar or text entry. D
   }: QDateProps<Range> = $props();
 
   let wasOpen = false;
+  const initialValue = untrack(() => $state.snapshot(value));
 
   const range = $derived(providedRange ?? false);
   const locale = $derived(providedLocale ?? i18n.locale);
@@ -237,6 +238,7 @@ Date pickers support single dates and ranges through a calendar or text entry. D
   {disabled}
   inactive={disabled || readonly}
   {toggle}
+  resetValue={() => commit(initialValue)}
 />
 
 {#if docked}

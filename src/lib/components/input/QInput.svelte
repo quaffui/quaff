@@ -4,7 +4,9 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
 -->
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import { type QEvent } from "#utils";
+  import { onFormReset } from "#internal/formReset.js";
   import QFieldMessage from "#internal/QFieldMessage.svelte";
   import { deleteMaskedToken, maskCaretPosition, maskValue, unmaskValue } from "./mask";
   import type { QInputProps } from "./props";
@@ -37,6 +39,7 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
     append = undefined,
     after = undefined,
     value = $bindable(),
+    defaultValue,
     class: userClass,
     style,
     onfocus,
@@ -56,6 +59,7 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
   // #region:    --- Non-reactive variables
   const id = $props.id();
   const messageId = `q-input-${id}-message`;
+  const initialValue = untrack(() => value);
   // #endregion: --- Non-reactive variables
 
   // #region:    --- Derived values
@@ -66,10 +70,7 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
       .join(" ") || undefined
   );
   const inputId = $derived(inputProps.id ?? `q-input-${id}`);
-  const nativeValue = $derived(value ?? "");
-  const displayValue = $derived(
-    mask ? maskValue(String(nativeValue), mask, fillMask, unmaskedValue) : nativeValue
-  );
+  const displayValue = $derived(formatValue(value));
   const hasValue = $derived(value !== "" && value !== undefined && value !== null);
   const hasNativePlaceholder = $derived(
     ["date", "datetime-local", "month", "time", "week"].includes(String(type))
@@ -81,6 +82,23 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
   // #endregion: --- Derived values
 
   // #region:    --- Functions
+  function formatValue(model: QInputProps["value"]) {
+    return mask ? maskValue(String(model ?? ""), mask, fillMask, unmaskedValue) : (model ?? "");
+  }
+
+  function readNativeValue(input: HTMLInputElement) {
+    if (type === "number" || type === "range") {
+      return Number.isNaN(input.valueAsNumber) ? "" : input.valueAsNumber;
+    }
+
+    return mask && unmaskedValue ? unmaskValue(input.value, mask, fillMask) : input.value;
+  }
+
+  function resetInput(input: HTMLInputElement) {
+    pendingDeletion = undefined;
+    value = defaultValue == null && type !== "range" ? initialValue : readNativeValue(input);
+  }
+
   function setCaret(input: HTMLInputElement, position: number) {
     try {
       input.setSelectionRange(position, position);
@@ -95,11 +113,7 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
     pendingDeletion = undefined;
 
     if (!mask) {
-      if (type === "number" || type === "range") {
-        value = Number.isNaN(input.valueAsNumber) ? "" : input.valueAsNumber;
-      } else {
-        value = input.value;
-      }
+      value = readNativeValue(input);
       oninput?.(event);
       return;
     }
@@ -209,10 +223,12 @@ Text fields collect and edit text with clear labels. Supporting hints and valida
         {/if}
         <input
           {...inputProps}
+          {@attach onFormReset(resetInput, inputProps.form)}
           id={inputId}
           aria-describedby={describedBy}
           aria-invalid={inputProps["aria-invalid"] ?? (error || undefined)}
           class="q-field__input"
+          defaultValue={formatValue(defaultValue ?? initialValue)}
           value={displayValue}
           {placeholder}
           type={inputType}

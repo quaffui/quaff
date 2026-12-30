@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Spring, prefersReducedMotion } from "svelte/motion";
   import { useColor } from "#composables";
+  import { onFormReset } from "#internal/formReset.js";
   import QIconSnippet from "#internal/QIconSnippet.svelte";
   import { useQuaffConfig } from "#internal/quaffConfig.svelte.js";
   import type { QEvent } from "#utils";
@@ -61,6 +63,7 @@
     style,
     id,
     name,
+    defaultValue,
     autofocus,
     tabindex,
     oninput,
@@ -127,10 +130,11 @@
   });
   const valueStep = $derived(markerInterval || effectiveStep);
 
-  const normalizedValues = $derived.by(() => {
-    const next = values.map((value) => snapSliderValue(value, min, effectiveMax, valueStep, min));
-    return range ? next.sort((a, b) => a - b).slice(0, 2) : next.slice(0, 1);
-  });
+  const initialValues = untrack(() => [...values]);
+  const normalizedValues = $derived(normalizeValues(values));
+  const defaultValues = $derived(normalizeValues(initialValues.map(getDefaultValue)));
+  const lowerBounds = $derived([min, normalizedValues[0]]);
+  const upperBounds = $derived([normalizedValues[1] ?? effectiveMax, effectiveMax]);
   const visualValues = $derived.by(() => {
     const next = [...normalizedValues];
 
@@ -198,17 +202,24 @@
   const parsedColor = $derived(useColor(color));
   const parsedTrackColor = $derived(useColor(trackColor));
 
-  function constrainValue(index: number, value: number, stepValue = valueStep) {
-    const next = [...normalizedValues];
-    const lower = range && index === 1 ? next[0] : min;
-    const upper = range && index === 0 ? next[1] : effectiveMax;
-    return snapSliderValue(value, lower, upper, stepValue, min);
+  function normalizeValues(source: number[]) {
+    const next = source.map((value) => snapSliderValue(value, min, effectiveMax, valueStep, min));
+    return range ? next.sort((a, b) => a - b).slice(0, 2) : next.slice(0, 1);
   }
 
-  function getNativeStep(index: number) {
-    const lower = range && index === 1 ? normalizedValues[0] : min;
-    const upper = range && index === 0 ? normalizedValues[1] : effectiveMax;
-    return getSliderNativeStep(valueStep, lower, upper);
+  function getDefaultValue(initial: number, index: number) {
+    const raw = Array.isArray(defaultValue) ? defaultValue[index] : defaultValue;
+    const parsed = Number(raw ?? initial);
+    return Number.isFinite(parsed) ? parsed : initial;
+  }
+
+  function resetValues() {
+    resetPointer();
+    onvalues([...defaultValues]);
+  }
+
+  function constrainValue(index: number, value: number, stepValue = valueStep) {
+    return snapSliderValue(value, lowerBounds[index], upperBounds[index], stepValue, min);
   }
 
   function setValue(index: number, value: number) {
@@ -688,6 +699,7 @@
 <div
   dir={inputProps.dir}
   class="q-slider"
+  {@attach onFormReset(resetValues, inputProps.form)}
   {style}
   style:--q-slider-active-color={parsedColor}
   style:--q-slider-inactive-color={parsedTrackColor}
@@ -706,6 +718,9 @@
     class="q-slider__axis"
   >
     {#each normalizedValues as currentValue, index (index)}
+      <!-- A form reset must reach the default even if the other handle has moved past it. -->
+      {@const nativeMin = Math.min(lowerBounds[index], defaultValues[index])}
+      {@const nativeMax = Math.max(upperBounds[index], defaultValues[index])}
       <!-- svelte-ignore a11y_autofocus (forwards the native input attribute to the first handle) -->
       <input
         bind:this={inputs[index]}
@@ -714,9 +729,12 @@
         style:--q-slider-position={`${positions[index] * 100}%`}
         type="range"
         id={range && id ? `${id}-${["min", "max"][index]}` : id}
-        min={range && index === 1 ? normalizedValues[0] : min}
-        max={range && index === 0 ? normalizedValues[1] : effectiveMax}
-        step={getNativeStep(index)}
+        min={nativeMin}
+        max={nativeMax}
+        aria-valuemin={inputProps["aria-valuemin"] ?? lowerBounds[index]}
+        aria-valuemax={inputProps["aria-valuemax"] ?? upperBounds[index]}
+        step={getSliderNativeStep(valueStep, nativeMin, nativeMax)}
+        defaultValue={defaultValues[index]}
         value={currentValue}
         {name}
         {disabled}

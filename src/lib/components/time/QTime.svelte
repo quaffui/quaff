@@ -6,6 +6,7 @@ Time pickers combine a clock dial with numeric entry. Dialog and popup layouts s
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { innerHeight, innerWidth } from "svelte/reactivity/window";
+  import { onFormReset } from "#internal/formReset.js";
   import { useI18n } from "#internal/i18n.svelte.js";
   import Quaff from "#classes/Quaff.svelte.js";
   import QIconBtn from "#components/button/QIconBtn.svelte";
@@ -59,6 +60,11 @@ Time pickers combine a clock dial with numeric entry. Dialog and popup layouts s
   let wasOpen = false;
   let dialMeasurement = $state<QTimeDialMeasurement | null>(null);
   let pendingClose: ReturnType<typeof setTimeout> | undefined;
+  const initialValue = untrack(() => value);
+  const reset = onFormReset(() => {
+    hide();
+    value = initialValue;
+  });
 
   const locale = $derived(providedLocale ?? i18n.locale);
   const title = $derived(providedTitle ?? i18n.labels.title);
@@ -271,13 +277,15 @@ Time pickers combine a clock dial with numeric entry. Dialog and popup layouts s
 {/snippet}
 
 {#if composed}
-  <span class="q-time__trigger" style={fieldProps.style}>
+  <span class="q-time__trigger" style={fieldProps.style} {@attach reset}>
     {@render clockIcon(0)}
   </span>
 {:else}
   <QInput
     {...fieldProps}
+    {@attach reset}
     class={["q-time", fieldProps.class]}
+    defaultValue={picker.fieldDisplayValue}
     value={picker.fieldDisplayValue}
     id={inputId}
     append={clockIcon}
