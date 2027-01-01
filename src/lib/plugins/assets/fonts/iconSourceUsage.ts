@@ -143,7 +143,8 @@ class SourceIconCollector {
       } else if (!this.isKnownNonQuaffComponent(String(node.name), node)) {
         this.report(
           node,
-          "Include potential components with include and safelist dynamically forwarded icons."
+          "Include potential components with include and safelist dynamically forwarded icons.",
+          `<${node.name}>`
         );
       }
     } else if (node.type === "RegularElement") {
@@ -153,7 +154,10 @@ class SourceIconCollector {
     } else if (node.type === "HtmlTag") {
       this.report(node, "Safelist icons supplied through raw HTML.");
     } else if (node.type === "SvelteComponent") {
-      this.report(node, "Include dynamically rendered components and safelist their icon props.");
+      this.report(
+        node.expression as SyntaxNode,
+        "Include dynamically rendered components and safelist their icon props."
+      );
     }
   }
 
@@ -184,7 +188,9 @@ class SourceIconCollector {
     const attribute = attributes.find((attribute) => attribute.name === "lang");
     const language = attribute && readAttributeValues(attribute)[0]?.data;
     const isPreprocessed = !!language && language !== "css";
-    const css = this.source.slice(content.start, content.end);
+    // Keep PostCSS diagnostics on the original Svelte lines.
+    const lineOffset = this.source.slice(0, content.start).split("\n").length - 1;
+    const css = "\n".repeat(lineOffset) + this.source.slice(content.start, content.end);
     collectCssIconUsage(css, this.usage, isPreprocessed).forEach((className) =>
       this.iconClasses.add(className)
     );
@@ -245,7 +251,7 @@ class SourceIconCollector {
     }
   }
 
-  private report(node: SyntaxNode, reason: string) {
+  private report(node: SyntaxNode, reason: string, expression?: string) {
     if (this.isLibrary) {
       return;
     }
@@ -253,7 +259,7 @@ class SourceIconCollector {
     const start = Math.max(0, Number(node.start ?? 0) - this.offset);
     const end = Math.max(start, Number(node.end ?? start) - this.offset);
     this.usage.unresolved.push({
-      expression: this.source.slice(start, end),
+      expression: expression ?? this.source.slice(start, end),
       reason,
       line: this.source.slice(0, start).split("\n").length,
     });

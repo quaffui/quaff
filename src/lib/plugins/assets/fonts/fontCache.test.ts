@@ -2,12 +2,14 @@ import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTemporaryDirectory } from "../../../../tests/support/temporaryDirectory.js";
+import { analyzeSource } from "../analyzeSource.js";
 import { FontAssetStore } from "./fontAssetStore.js";
 import { IconFontStylesheet, type FontSourceUsage } from "./iconFontStylesheet.js";
 import { FontStylesheet } from "./fontStylesheet.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 async function createStore() {
@@ -89,6 +91,60 @@ describe("persistent icon subset cache", () => {
 });
 
 describe("font selection caching", () => {
+  it("summarizes new unresolved icons without replaying unchanged diagnostics", async () => {
+    vi.stubEnv("QUAFF_DEBUG_ICONS", "");
+    const { store } = await createStore();
+    const warn = vi.fn();
+    const icons = new IconFontStylesheet(store, { strategy: "hard", stripUnused: true }, warn);
+    const source = "<QIcon name={user.icon} />";
+    const first = await analyzeSource(source, false, true, { file: "A.svelte" });
+    const moved = await analyzeSource(`\n${source}`, false, true, { file: "A.svelte" });
+    const second = await analyzeSource("<QIcon name={item.icon} />", false, true, {
+      file: "B.svelte",
+    });
+    const usage: FontSourceUsage = { sources: [first, second], components: new Set() };
+
+    await icons.getStylesheet(usage);
+    await icons.getStylesheet({ ...usage, sources: [moved, second] });
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    const [message] = warn.mock.calls[0];
+    expect(message).toContain("A.svelte:1");
+    expect(message).toContain("1 more");
+    expect(message).toContain("QUAFF_DEBUG_ICONS=1");
+    expect(message).not.toContain("user.icon");
+
+    await icons.getStylesheet({ ...usage, sources: [first] });
+    expect(warn).toHaveBeenCalledTimes(1);
+    vi.stubEnv("QUAFF_DEBUG_ICONS", "1");
+    await icons.getStylesheet({ ...usage });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[1][0]).toContain("B.svelte:1");
+    expect(warn.mock.calls[1][0]).toContain("item.icon");
+    expect(warn.mock.calls[1][0]).not.toContain("user.icon");
+  });
+
+  it.each([
+    "<Current>First</Current>",
+    "<svelte:component this={Current}>First</svelte:component>",
+  ])("ignores child text edits when warning about %s", async (markup) => {
+    const { store } = await createStore();
+    const warn = vi.fn();
+    const icons = new IconFontStylesheet(store, { strategy: "hard", stripUnused: true }, warn);
+
+    async function scan(code: string) {
+      const source = await analyzeSource(code, false, true, { file: "Panel.svelte" });
+      await icons.getStylesheet({ sources: [source], components: new Set() });
+    }
+
+    await scan(markup);
+    await scan(markup.replace("First", "Second"));
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    await scan(markup.replaceAll("Current", "Other"));
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps recent selections for undo", async () => {
     const { store } = await createStore();
     vi.spyOn(store, "getOrCreateSubset").mockResolvedValue(createCachedFont());
