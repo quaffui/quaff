@@ -91,6 +91,22 @@ describe("icon pruning modes through Vite", () => {
     const files = {
       "routes/+layout.svelte": "<main>Text</main>",
       "App.svelte": APP_SOURCE,
+      "ui.ts": 'export { QIcon, QSelect } from "@quaffui/quaff";',
+      "MenuItem.svelte": "<script>let { icon } = $props();</script><QIcon name={icon}/>",
+      "Menu.svelte": `
+        <script>
+          import { QIcon as Glyph, QSelect as Select } from "./ui";
+          import MenuItem from "./MenuItem.svelte";
+          const items = [{ icon: "map", label: "title" }];
+          const draw = action;
+        </script>
+        <MenuItem icon="star" label="home"/>
+        {#each items as item}<MenuItem icon={item.icon} label={item.label}/>{/each}
+        {#snippet action(name)}<Glyph {name}/>{/snippet}
+        {@render action("favorite")}
+        {@render draw("bookmark")}
+        <Select/>
+      `,
       "Report.ts":
         'import { render } from "svelte/server"; import { QCheckbox } from "@quaffui/quaff"; render(QCheckbox);',
       "settings.json": '{"foo":"bar"}',
@@ -108,6 +124,12 @@ describe("icon pruning modes through Vite", () => {
       "check",
       "remove",
       "sailing",
+      "star",
+      "map",
+      "favorite",
+      "bookmark",
+      "arrow_drop_down",
+      "arrow_drop_up",
     ]);
     await expectShapedIcons(softFont, ["home", "title", "padding"]);
     await expectMissingIcons(hardFont, ["home", "title", "padding"]);

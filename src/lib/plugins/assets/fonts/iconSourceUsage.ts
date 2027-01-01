@@ -50,6 +50,7 @@ const IMPORT_NAMESPACES: Readonly<Record<string, "quaff" | "svelte">> = {
 };
 const ICON_CLASS_PATTERN =
   /^(?:q-icon(?:--(?:outlined|rounded|sharp))?|material-symbols-(?:outlined|rounded|sharp))$/;
+const LOCAL_MODULE_PATTERN = /^(?:\.{1,2}|[$#]lib)\//;
 const SCRIPT_WRAPPER_LENGTH = '<script lang="ts">\n'.length;
 const PRIVATE_GLYPH_PATTERN = /[\uE000-\uF8FF]/;
 const COMPONENTS_BY_CLASS = createComponentClassIndex();
@@ -107,6 +108,7 @@ class SourceIconCollector {
   private readonly escapedBindings = new WeakMap<SyntaxNode, boolean>();
   private readonly imports = new Map<unknown, ImportTarget>();
   private readonly iconClasses = new Set<string>();
+  private readonly iconFragments = new Set<SyntaxNode>();
   private readonly offset: number;
 
   constructor(
@@ -140,14 +142,19 @@ class SourceIconCollector {
 
       if (component) {
         this.collectComponent(node, component);
-      } else if (!this.isKnownNonQuaffComponent(String(node.name), node)) {
+        return;
+      }
+
+      this.collectWrapperIcon(node);
+
+      if (!this.isKnownNonQuaffComponent(String(node.name), node)) {
         this.report(
           node,
           "Include potential components with include and safelist dynamically forwarded icons.",
           `<${node.name}>`
         );
       }
-    } else if (node.type === "RegularElement") {
+    } else if (node.type === "RegularElement" || node.type === "SvelteElement") {
       this.collectRawElement(node);
     } else if (node.type === "CallExpression") {
       this.collectCall(node);
@@ -758,8 +765,39 @@ class SourceIconCollector {
       if (value.type === "Text") {
         this.addNames(String(value.data), attribute, prefix);
       } else if (value.type === "ExpressionTag") {
+        const snippet =
+          path[0] === "children" && this.evaluator.getSnippetBody(value.expression as SyntaxNode);
+
+        if (snippet) {
+          this.collectIconChildren(snippet);
+          continue;
+        }
+
         this.collectValues(value.expression as SyntaxNode, attribute, path.slice(1), prefix);
       }
+    }
+  }
+
+  private collectWrapperIcon(node: SyntaxNode) {
+    if (this.isLibrary || isComponentName(String(node.name))) {
+      return;
+    }
+
+    // Wrappers can forward an explicit icon. Ignore opaque props on unrelated components.
+    const attributes = node.attributes as SyntaxNode[];
+    const icon = attributes.find((attr) => attr.type === "Attribute" && attr.name === "icon");
+
+    if (!icon) {
+      return;
+    }
+
+    const parts = readAttributeValues(icon);
+
+    if (parts.length === 1) {
+      const expression = (parts[0].expression as SyntaxNode | undefined) ?? parts[0];
+      this.projectValues(expression, icon, []).values.forEach((value) =>
+        this.addNames(value, icon)
+      );
     }
   }
 
@@ -768,13 +806,7 @@ class SourceIconCollector {
       this.usage.components.add(component);
     }
 
-    const paths = getIconProps(component);
     const attributes = (node.attributes ?? []) as SyntaxNode[];
-
-    for (const path of paths) {
-      this.collectComponentProp(attributes, path.split("."), component);
-    }
-
     const primaryProp = component === "QIcon" ? "name" : "icon";
     const hasLiteralIcon = attributes.some(
       (attribute) =>
@@ -784,8 +816,16 @@ class SourceIconCollector {
         )
     );
 
-    if (paths.includes("children") && !hasLiteralIcon) {
-      this.collectIconChildren(node.fragment as SyntaxNode);
+    for (const path of getIconProps(component)) {
+      if (path === "children" && hasLiteralIcon) {
+        continue;
+      }
+
+      this.collectComponentProp(attributes, path.split("."), component);
+
+      if (path === "children") {
+        this.collectIconChildren(node.fragment as SyntaxNode);
+      }
     }
   }
 
@@ -803,9 +843,11 @@ class SourceIconCollector {
   }
 
   private collectIconChildren(fragment: SyntaxNode | undefined) {
-    if (!fragment) {
+    if (!fragment || this.iconFragments.has(fragment)) {
       return;
     }
+
+    this.iconFragments.add(fragment);
 
     for (const child of (fragment.nodes ?? []) as SyntaxNode[]) {
       this.collectIconChild(child);
@@ -818,14 +860,23 @@ class SourceIconCollector {
     } else if (child.type === "ExpressionTag") {
       this.collectValues(child.expression as SyntaxNode, child);
     } else if (child.type === "RenderTag") {
-      this.report(child, "Safelist icon text supplied by an opaque snippet.");
+      const snippet = this.evaluator.getSnippetBody(child);
+
+      if (snippet) {
+        this.collectIconChildren(snippet);
+      } else {
+        this.report(child, "Safelist icon text supplied by an opaque snippet.");
+      }
     } else if (child.type.endsWith("Block") || child.type === "Fragment") {
       const fragments = readSyntaxChildren(child).filter((branch) => branch.type === "Fragment");
 
       for (const fragment of fragments) {
         this.collectIconChildren(fragment);
       }
-    } else if (child.type === "RegularElement" && !["svg", "img"].includes(String(child.name))) {
+    } else if (
+      child.type === "SvelteElement" ||
+      (child.type === "RegularElement" && !["svg", "img"].includes(String(child.name)))
+    ) {
       this.collectIconChildren(child.fragment as SyntaxNode);
     }
   }
@@ -858,7 +909,11 @@ class SourceIconCollector {
         classes.add(String(attribute.name));
       }
 
-      if (!["class", "style"].includes(String(attribute.name))) {
+      const isFontDirective =
+        attribute.type === "StyleDirective" &&
+        ["font", "font-family"].includes(String(attribute.name));
+
+      if (!isFontDirective && !["class", "style"].includes(String(attribute.name))) {
         continue;
       }
 
@@ -1189,15 +1244,16 @@ function readImportTarget(
   const imported = specifier.imported as SyntaxNode | undefined;
   const name = String(imported?.name ?? imported?.value ?? "");
 
-  if (namespace && name) {
-    const target = readNamespaceTarget({ namespace }, name);
+  // Named re-exports can preserve the Quaff export name under a local alias.
+  if (name && (namespace || LOCAL_MODULE_PATTERN.test(source))) {
+    const target = readNamespaceTarget({ namespace: namespace ?? "quaff" }, name);
 
     if (target) {
       return target;
     }
   }
 
-  if (specifier.type !== "ImportDefaultSpecifier") {
+  if (specifier.type !== "ImportDefaultSpecifier" && name !== "default") {
     return;
   }
 

@@ -4,6 +4,7 @@ import type { IconSourceUsage } from "./iconSourceUsage.js";
 
 export const ICON_FONT_PATTERN = /Material Symbols|var\(\s*--font-icon\s*\)/;
 const CSS_CLASS_PATTERN = /\.(-?[_a-zA-Z]+[_a-zA-Z0-9-]*)/g;
+const TARGET_CLASS_PATTERN = /(?:^|[\s>+~])(?:[\w-]+|\*)?\.([\w-]+)$/;
 const CSS_STRING_PATTERN = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g;
 
 type CssIconValues = { names: Set<string>; complete: boolean };
@@ -86,10 +87,10 @@ function collectFontClasses(rule: Rule, scan: CssIconScan) {
   }
 
   for (const selector of rule.selector.split(",")) {
-    const simple = selector.trim().match(/^\.([\w-]+)$/);
+    const target = selector.trim().match(TARGET_CLASS_PATTERN);
 
-    if (simple) {
-      scan.textClasses.add(simple[1]);
+    if (target) {
+      scan.textClasses.add(target[1]);
     }
   }
 }

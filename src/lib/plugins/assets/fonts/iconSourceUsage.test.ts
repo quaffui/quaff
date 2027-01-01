@@ -20,6 +20,12 @@ describe("precise icon source usage", () => {
   it.each([
     ['import { QIcon as Symbol } from "@quaffui/quaff";', '<Symbol name="home"/>'],
     ['import Symbol from "@quaffui/quaff/components/icon/QIcon.svelte";', "<Symbol>home</Symbol>"],
+    [
+      'import { default as Symbol } from "@quaffui/quaff/components/icon/QIcon.svelte";',
+      '<Symbol name="home"/>',
+    ],
+    ['import { QIcon as Symbol } from "./ui";', '<Symbol name="home"/>'],
+    ['import { QIcon as Symbol } from "$lib/ui";', '<Symbol name="home"/>'],
     ['import * as Q from "@quaffui/quaff";', '<Q.QIcon name="home"/>'],
     ['import * as Q from "@quaffui/quaff"; const Quaff = Q;', "<Quaff.QIcon>home</Quaff.QIcon>"],
   ])("resolves imports without relying on the local component spelling", async (script, markup) => {
@@ -39,6 +45,172 @@ describe("precise icon source usage", () => {
     expect(usage.names.size).toBe(0);
     expect(usage.components.size).toBe(0);
     expect(usage.unresolved).not.toEqual([]);
+  });
+
+  it("keeps explicit wrapper icons without treating labels or other props as icons", async () => {
+    const usage = await collect(`
+      <script>import MenuItem from "./MenuItem.svelte";</script>
+      <MenuItem icon="home" label="save" name="star"/>
+      <MenuItem icon={active ? "bookmark" : "menu"}/>
+      <MenuItem icon="img:logo.svg"/>
+      <MenuItem icon={item.icon}/>
+    `);
+
+    expect(usage.names).toEqual(new Set(["home", "bookmark", "menu"]));
+    expect(usage.components.size).toBe(0);
+    expect(usage.unresolved).toEqual([]);
+  });
+
+  it("projects only the forwarded icon from static each blocks", async () => {
+    const usage = await collect(`
+      <script>
+        import MenuItem from "./MenuItem.svelte";
+        const items = [{ icon: "menu", label: "home" }, { icon: "save", label: "star" }];
+      </script>
+      {#each items as item}<MenuItem icon={item.icon} label={item.label}/>{/each}
+      {#each [{ icon: "map", label: "delete" }] as { icon }}<MenuItem {icon}/>{/each}
+    `);
+
+    expect(usage.names).toEqual(new Set(["menu", "save", "map"]));
+    expect(usage.unresolved).toEqual([]);
+  });
+
+  it("follows local snippet arguments only where the parameter supplies an icon", async () => {
+    const usage = await collect(`
+      {@render action("save", "favorite")}
+      {@render action("delete", active ? "star" : "bookmark")}
+      {#snippet action(label, glyph)}<QIconBtn icon={glyph} {label}/>{/snippet}
+      {#snippet text(icon)}<p>{icon}</p>{/snippet}
+      {@render text("home")}
+    `);
+
+    expect(usage.names).toEqual(new Set(["favorite", "star", "bookmark"]));
+    expect(usage.unresolved).toEqual([]);
+  });
+
+  it("reads named icon content, keeping opaque snippets unresolved", async () => {
+    const usage = await collect(`
+      {#snippet symbol()}<span>menu</span>{/snippet}
+      {#snippet other()}star{/snippet}
+      {#snippet unused()}delete{/snippet}
+      <QIcon children={symbol}/>
+      <QIcon name="star" children={unused}/>
+      <QIcon>{@render other()}</QIcon>
+      <QIcon>{@render external()}</QIcon>
+    `);
+
+    expect(usage.names).toEqual(new Set(["menu", "star"]));
+    expect(usage.unresolved).toHaveLength(1);
+    expect(usage.unresolved[0].expression).toContain("external");
+  });
+
+  it("bounds recursive icon snippets and follows the nearest snippet declaration", async () => {
+    const usage = await collect(`
+      {#snippet symbol()}delete{/snippet}
+      {#if active}
+        {#snippet symbol()}menu{#if again}{@render symbol()}{/if}{/snippet}
+        <QIcon>{@render symbol()}</QIcon>
+      {/if}
+    `);
+
+    expect(usage.names).toEqual(new Set(["menu"]));
+  });
+
+  it("tracks nested render calls and still warns about runtime arguments", async () => {
+    const usage = await collect(`
+      {#snippet symbol(name)}<QIcon {name}/>{/snippet}
+      {#snippet draw(value)}{@render symbol(value)}{/snippet}
+      {@render draw?.("favorite")}
+      {@render draw(server.icon)}
+    `);
+
+    expect(usage.names).toEqual(new Set(["favorite"]));
+    expect(usage.unresolved).toHaveLength(1);
+  });
+
+  it.each([
+    "<List row={symbol}/>",
+    "<script module>export { symbol };</script>",
+    "<script module>export const renderIcon = symbol;</script>",
+    "{#snippet relay(draw)}{@render draw('menu')}{/snippet}{@render relay(symbol)}",
+    "{#if visible}{@const alias = symbol}<List row={alias}/>{/if}",
+  ])("keeps the safelist warning when a snippet also escapes through %s", async (indirect) => {
+    const usage = await collect(`
+      <script>import List from "./List.svelte";</script>
+      {#snippet symbol(name)}<QIcon {name}/>{/snippet}
+      {@render symbol("home")}
+      ${indirect}
+    `);
+
+    expect(usage.names.has("home")).toBe(true);
+    expect(usage.unresolved).toEqual([expect.objectContaining({ expression: "{name}" })]);
+  });
+
+  it("keeps arguments from direct, aliased and conditional snippet calls", async () => {
+    const usage = await collect(`
+      <script>const alias = symbol;</script>
+      {#snippet symbol(name)}<QIcon {name}/>{/snippet}
+      {@render symbol("home")}
+      {@render alias("menu")}
+      {#snippet alternate(value)}<p>{value}</p>{/snippet}
+      {@render (active ? symbol : alternate)("star")}
+    `);
+
+    expect(usage.names).toEqual(new Set(["home", "menu", "star"]));
+    expect(usage.unresolved).toEqual([]);
+  });
+
+  it("keeps module values separate from same-named root snippets", async () => {
+    const usage = await collect(`
+      <script module>const icon = "home"; const name = icon;</script>
+      <script>let { label } = $props(); const draw = icon;</script>
+      <QIcon {name}/>
+      {#snippet icon(glyph)}<QIcon name={glyph} aria-label={label}/>{/snippet}
+      {@render draw("menu")}
+    `);
+
+    expect(usage.names).toEqual(new Set(["home", "menu"]));
+    expect(usage.unresolved).toEqual([]);
+  });
+
+  it.each(["row", "icon"])("warns when a component can also call its %s snippet", async (name) => {
+    const usage = await collect(`
+      <script>import List from "./List.svelte";</script>
+      <List>
+        {#snippet ${name}(icon)}<QIcon name={icon}/>{/snippet}
+        {@render ${name}("home")}
+      </List>
+    `);
+
+    expect(usage.names).toEqual(new Set(["home"]));
+    expect(usage.unresolved).toEqual([expect.objectContaining({ expression: "name={icon}" })]);
+  });
+
+  it("ignores shadowed identifiers and unrelated properties matching the snippet name", async () => {
+    const usage = await collect(`
+      {#snippet symbol(name)}<QIcon {name}/>{/snippet}
+      {@render symbol?.("home")}
+      {#each items as symbol}<span>{symbol}</span>{/each}
+      <p>{item.symbol}{format({ symbol: "label" })}</p>
+    `);
+
+    expect(usage.names).toEqual(new Set(["home"]));
+    expect(usage.unresolved).toEqual([]);
+  });
+
+  it("recognizes raw icon fonts on dynamic elements and qualified CSS classes", async () => {
+    const usage = await collect(`
+      <svelte:element this={tag} class="material-symbols-outlined">menu</svelte:element>
+      <span style:font-family={'"Material Symbols Outlined"'}>save</span>
+      <div class="outer">delete<span class="glyph">home</span></div>
+      <i class="mark">star</i>
+      <style>
+        .outer .glyph, i.mark { font-family: var(--font-icon); }
+      </style>
+    `);
+
+    expect(usage.names).toEqual(new Set(["menu", "save", "home", "star"]));
+    expect(usage.unresolved).toEqual([]);
   });
 
   it("projects only icon fields from readonly options and object members", async () => {
