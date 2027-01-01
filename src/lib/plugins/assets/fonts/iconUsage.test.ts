@@ -118,6 +118,20 @@ describe("finite icon templates", () => {
   it("does not invent a complete result for unknown runtime expressions", () => {
     expect(collectTemplateCandidates("`arrow_drop_${direction}`")).toEqual(new Set());
     expect(collectTemplateCandidates('`arrow_drop_${open ? "up" : direction}`')).toEqual(new Set());
+    expect(collectTemplateCandidates('`${prefix}q-${x ? "chip" : "card"}`')).toEqual(new Set());
+    expect(collectTemplateCandidates('`q-pa-${x ? "sm" : "lg"}${suffix}`')).toEqual(new Set());
+  });
+
+  it("keeps finite interpolated Svelte attributes in soft mode", async () => {
+    const usage = await analyzeSource(
+      `<QIcon name="arrow_drop_{open ? 'up' : 'down'}"/>
+       <div title="chevron_{open ? 'left' : 'right'}"/>`,
+      false,
+      true
+    );
+    const names = await collectIconNames([usage], AVAILABLE_NAMES, [], new Set());
+
+    expect(names).toEqual(new Set(["arrow_drop_up", "arrow_drop_down"]));
   });
 
   it("decodes string escapes and literal concatenation", () => {
@@ -153,6 +167,8 @@ describe("finite icon templates", () => {
     const source = "`" + interpolation.repeat(9) + "`";
 
     expect(collectTemplateCandidates(source)).toEqual(new Set());
+    const separate = "`q-card " + (interpolation + " ").repeat(10) + "q-chip`";
+    expect(collectTemplateCandidates(separate)).toEqual(new Set(["q-card", "a", "b", "q-chip"]));
   });
 });
 

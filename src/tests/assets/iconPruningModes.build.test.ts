@@ -38,6 +38,7 @@ const APP_SOURCE = `<script>
   function getPlaybackIcon() { return isPlaying ? "pause" : "play_arrow"; }
 </script>
 <QIcon {name} />
+<QIcon name="chevron_{isPlaying ? 'left' : 'right'}" />
 <QBtn icon={getPlaybackIcon()} />
 <p title="home">title padding</p>`;
 const INITIAL_SOURCE = `<script>
@@ -105,6 +106,7 @@ describe("icon pruning modes through Vite", () => {
         {#snippet action(name)}<Glyph {name}/>{/snippet}
         {@render action("favorite")}
         {@render draw("bookmark")}
+        <i class="row {['material-symbols-outlined']}">notifications</i>
         <Select/>
       `,
       "Report.ts":
@@ -119,6 +121,8 @@ describe("icon pruning modes through Vite", () => {
     await expectShapedIcons(hardFont, [
       "volume_off",
       "volume_up",
+      "chevron_left",
+      "chevron_right",
       "pause",
       "play_arrow",
       "check",
@@ -128,10 +132,17 @@ describe("icon pruning modes through Vite", () => {
       "map",
       "favorite",
       "bookmark",
+      "notifications",
       "arrow_drop_down",
       "arrow_drop_up",
     ]);
-    await expectShapedIcons(softFont, ["home", "title", "padding"]);
+    await expectShapedIcons(softFont, [
+      "home",
+      "title",
+      "padding",
+      "chevron_left",
+      "chevron_right",
+    ]);
     await expectMissingIcons(hardFont, ["home", "title", "padding"]);
   });
 

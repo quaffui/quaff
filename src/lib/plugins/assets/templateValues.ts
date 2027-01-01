@@ -1,11 +1,65 @@
 import { parse } from "svelte/compiler";
-import type { Expression } from "estree";
+import type { Expression, TemplateLiteral } from "estree";
 
 type FiniteValue = string | number;
+
+interface TemplateOptions {
+  quasis?: TemplateLiteral["quasis"];
+  splitWords: boolean;
+  limit?: number;
+}
 
 const TEMPLATE_DELIMITER_PATTERN = /\\[\s\S]|`/g;
 const MAX_TEMPLATE_DELIMITERS = 64;
 const MAX_TEMPLATE_VARIANTS = 256;
+const UNKNOWN_INTERPOLATION = "\0";
+
+/** Only unfinished words need to be combined with the next interpolation. */
+export function expandTemplate(
+  expressions: string[][],
+  { quasis, splitWords, limit = MAX_TEMPLATE_VARIANTS }: TemplateOptions
+) {
+  // Svelte attributes already include text parts. JS templates keep them separately.
+  const parts =
+    quasis?.flatMap(({ value }, index) => {
+      const text = [value.cooked ?? value.raw];
+      return index < expressions.length ? [text, expressions[index]] : [text];
+    }) ?? expressions;
+  const words = new Set<string>();
+  let variants = [""];
+  let complete = true;
+
+  for (const choices of parts) {
+    if (!choices.length || variants.length * choices.length > limit) {
+      if (!splitWords) {
+        return { values: [], complete: false };
+      }
+
+      // Discard the whole unknown word, including its prefix and any later suffix.
+      variants = [UNKNOWN_INTERPOLATION];
+      complete = false;
+      continue;
+    }
+
+    const combined = variants.flatMap((prefix) => choices.map((value) => prefix + value));
+    variants = [...new Set(splitWords ? combined.map(collectWords) : combined)];
+  }
+
+  if (!splitWords) {
+    return { values: variants, complete };
+  }
+
+  variants.forEach((value) => words.add(value));
+  const values = [...words].filter((word) => word && !word.includes(UNKNOWN_INTERPOLATION));
+  return { values, complete };
+
+  function collectWords(value: string) {
+    const tokens = value.split(/\s+/);
+    const suffix = tokens.pop()!;
+    tokens.forEach((word) => words.add(word));
+    return suffix;
+  }
+}
 
 export function collectTemplateCandidates(code: string): Set<string> {
   const candidates = new Set<string>();
@@ -18,8 +72,8 @@ export function collectTemplateCandidates(code: string): Set<string> {
       continue;
     }
 
-    const values = getFiniteValues(template.expression) ?? [];
-    values.forEach((value) => candidates.add(String(value)));
+    const result = evaluateTemplate(template.expression, true);
+    result.values.forEach((value) => candidates.add(value));
     start = template.end;
   }
 
@@ -73,57 +127,48 @@ function parseTemplate(template: string) {
   }
 }
 
-function getFiniteValues(expression: Expression | null | undefined): FiniteValue[] | undefined {
-  if (!expression) {
-    return;
-  }
+function evaluateTemplate(template: TemplateLiteral, splitWords: boolean) {
+  const values = template.expressions.map((part) => getFiniteValues(part).map(String));
+  return expandTemplate(values, { quasis: template.quasis, splitWords });
+}
 
+function getFiniteValues(expression: Expression): FiniteValue[] {
   switch (expression.type) {
     case "Literal":
       return typeof expression.value === "string" || typeof expression.value === "number"
         ? [expression.value]
-        : undefined;
+        : [];
     case "ConditionalExpression": {
       const consequent = getFiniteValues(expression.consequent);
       const alternate = getFiniteValues(expression.alternate);
 
-      if (!consequent || !alternate) {
-        return;
+      if (!consequent.length || !alternate.length) {
+        return [];
       }
 
       const variants = [...new Set([...consequent, ...alternate])];
 
-      return variants.length <= MAX_TEMPLATE_VARIANTS ? variants : undefined;
+      return variants.length <= MAX_TEMPLATE_VARIANTS ? variants : [];
     }
     case "BinaryExpression": {
       if (expression.operator !== "+" || expression.left.type === "PrivateIdentifier") {
-        return;
+        return [];
       }
 
       const left = getFiniteValues(expression.left);
       const right = getFiniteValues(expression.right);
 
-      return combineValues(left, right, addFiniteValues);
-    }
-    case "TemplateLiteral": {
-      let variants = [expression.quasis[0].value.cooked ?? expression.quasis[0].value.raw];
-
-      for (let index = 0; index < expression.expressions.length; index++) {
-        const values = getFiniteValues(expression.expressions[index]);
-        const combined = combineValues(variants, values, (left, right) => String(left) + right);
-
-        if (!combined) {
-          return;
-        }
-
-        const suffix = expression.quasis[index + 1].value;
-        variants = combined.map((value) => value + (suffix.cooked ?? suffix.raw));
+      if (left.length * right.length > MAX_TEMPLATE_VARIANTS) {
+        return [];
       }
 
-      return variants;
+      const sums = left.flatMap((prefix) => right.map((suffix) => addFiniteValues(prefix, suffix)));
+      return [...new Set(sums)];
     }
+    case "TemplateLiteral":
+      return evaluateTemplate(expression, false).values;
     default:
-      return;
+      return [];
   }
 }
 
@@ -133,16 +178,4 @@ function addFiniteValues(left: FiniteValue, right: FiniteValue) {
   }
 
   return String(left) + right;
-}
-
-function combineValues(
-  left: FiniteValue[] | undefined,
-  right: FiniteValue[] | undefined,
-  combine: (left: FiniteValue, right: FiniteValue) => FiniteValue
-) {
-  if (!left || !right || left.length * right.length > MAX_TEMPLATE_VARIANTS) {
-    return;
-  }
-
-  return [...new Set(left.flatMap((prefix) => right.map((suffix) => combine(prefix, suffix))))];
 }

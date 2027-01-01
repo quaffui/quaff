@@ -240,6 +240,64 @@ describe("precise icon source usage", () => {
     expect(usage.unresolved).toHaveLength(2);
   });
 
+  it("combines interpolated icon attributes without inventing unknown suffixes", async () => {
+    const usage = await collect(`
+      <script>
+        import MenuItem from "./MenuItem.svelte";
+        const next = "right";
+      </script>
+      <QIcon name="arrow_drop_{open ? 'up' : 'down'}"/>
+      <QBtn icon="chevron_{next}"/>
+      <QIcon name="filter_{1 + 2}"/>
+      <MenuItem icon="home{outlined ? null : '_work'}"/>
+      <QIcon name="arrow_{server.direction}"/>
+    `);
+
+    expect(usage.names).toEqual(
+      new Set([
+        "arrow_drop_up",
+        "arrow_drop_down",
+        "chevron_right",
+        "filter_3",
+        "home",
+        "home_work",
+      ])
+    );
+    expect(usage.unresolved).toHaveLength(1);
+    expect(usage.unresolved[0].expression).toContain("server.direction");
+  });
+
+  it("recognizes complete icon classes beside unknown classes in both template syntaxes", async () => {
+    const alternatives = "{flag ? 'on' : 'off'} ".repeat(10);
+    const usage = await collect(`
+      <i class="material-symbols-{round ? 'rounded' : 'sharp'} {extra}">home</i>
+      <i class={\`\${extra} material-symbols-\${round ? "rounded" : "outlined"}\`}>menu</i>
+      <i class="material-symbols-outlined{unknown}">delete</i>
+      <i class="material-symbols-outlined ${alternatives}">star</i>
+    `);
+
+    expect(usage.names).toEqual(new Set(["home", "menu", "star"]));
+    expect(usage.unresolved).toHaveLength(1);
+  });
+
+  it("stringifies interpolated arrays before matching complete icon classes", async () => {
+    const usage = await collect(`
+      <script>const styles = ["material-symbols-rounded"];</script>
+      <i class="row {['material-symbols-outlined']}">home</i>
+      <i class="{styles} col">menu</i>
+      <i class="{styles}">add</i>
+      <i class="row material-symbols-{['sharp']}">map</i>
+      <i class={\`row \${['material-symbols-outlined']}\`}>favorite</i>
+      <i class="row{['material-symbols-outlined']}">delete</i>
+      <i class="row {['material-symbols-outlined', 'col']}">star</i>
+      <i class="{['row', 'material-symbols-outlined']}">remove</i>
+      <i class={['row', 'material-symbols-outlined']}>save</i>
+    `);
+
+    expect(usage.names).toEqual(new Set(["home", "menu", "add", "map", "favorite", "save"]));
+    expect(usage.unresolved).toEqual([]);
+  });
+
   it("keeps raw icon text and infers component defaults only from actual classes", async () => {
     const usage = await collect(`
       <i class="material-symbols-rounded">home menu</i>

@@ -25,7 +25,7 @@ describe("shared source usage caching", () => {
     const PANEL = '<script>import { QCard } from "@quaffui/quaff";</script><QCard />';
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, PANEL);
-    const runtime = new AssetPluginRuntime({ sourceDir: "." });
+    const runtime = new AssetPluginRuntime({ sourceDir: ".", css: { stripUnused: true } });
     runtime.configure(await resolveConfig({ root, configFile: false, envFile: false }, "serve"));
     const watch = vi.fn();
     await runtime.initialize(watch);
@@ -35,6 +35,13 @@ describe("shared source usage caching", () => {
       const result = await runtime.injectStylesheetImport(PANEL, file + suffix);
       expect(result?.code, suffix).toContain("virtual:quaff/components/card.css");
     }
+
+    const dynamic = await runtime.injectStylesheetImport(
+      "<div class=\"row q-{card ? 'card' : 'chip'} {extra}\"></div>",
+      file
+    );
+    expect(dynamic?.code).toContain("virtual:quaff/components/card.css");
+    expect(dynamic?.code).toContain("virtual:quaff/components/chip.css");
 
     for (const suffix of [
       "?raw",

@@ -130,6 +130,30 @@ describe("component styles", () => {
 });
 
 describe("optional pruning", () => {
+  it.each([
+    '<div class={`q-pa-${dense ? "sm" : "lg"} ${extra}`}/>',
+    '<div class={`${extra} q-pa-${dense ? "sm" : "lg"}`}/>',
+    "<div class=\"row q-pa-{dense ? 'sm' : 'lg'} {extra}\"/>",
+  ])("keeps complete classes beside runtime values in %s", async (source) => {
+    const fixture = await createCssFixture(
+      { "App.svelte": source },
+      { css: { stripUnused: true } }
+    );
+
+    expectSelectors(await fixture.getStylesheet(), [".q-pa-sm", ".q-pa-lg"], [".q-pa-xl"]);
+    expect(await fixture.update("App.svelte", source.replace("lg", "xl"))).toBe(true);
+    expectSelectors(await fixture.getStylesheet(), [".q-pa-sm", ".q-pa-xl"], [".q-pa-lg"]);
+  });
+
+  it("recognizes individual component classes in a multi-class template", async () => {
+    const fixture = await createCssFixture(
+      { "App.svelte": '<div class={`row q-${card ? "card" : "chip"} extra`}/>' },
+      { css: { stripUnused: true } }
+    );
+
+    expectSelectors(await fixture.getStylesheet(), [".q-card", ".q-chip"], [".q-table"]);
+  });
+
   it("keeps all utility class template variants without icon stripping", async () => {
     const INITIAL = '<div class={`q-pa-${dense ? "sm" : "lg"}`}>Before</div>';
     const fixture = await createCssFixture(
