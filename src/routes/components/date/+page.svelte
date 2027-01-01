@@ -13,7 +13,7 @@
 
   useMeta(
     pageMeta(
-      "QDate — Date & Range Picker",
+      "QDate — Date Picker for Svelte",
       "Select dates and date ranges with QDate for Svelte. Explore calendar and text input, date constraints, adaptive layouts, formatting, and localization."
     )
   );

@@ -10,7 +10,7 @@
 
   useMeta(
     pageMeta(
-      "QBtnGroup — Button Groups",
+      "QBtnGroup — Button Groups for Svelte",
       "Group related actions or select options with QBtnGroup and QBtnToggle. Try segmented buttons, connected groups, expressive sizes, and keyboard controls."
     )
   );

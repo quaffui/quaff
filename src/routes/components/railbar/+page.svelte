@@ -23,7 +23,7 @@
 
   useMeta(
     pageMeta(
-      "QRailbar — Navigation Rail",
+      "QRailbar — Navigation Rail for Svelte",
       "Build Material 3 navigation rails with QRailbar for Svelte. Try collapsed and expanded rails, modal expansion, placement, and accessible navigation."
     )
   );

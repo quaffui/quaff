@@ -28,7 +28,7 @@
 
   useMeta(
     pageMeta(
-      "QLayout — App Layout",
+      "QLayout — App Layout for Svelte",
       "Structure your Svelte app with QLayout. Try combinations of headers, footers, drawers, navigation bars, and rails, and configure how they fit together."
     )
   );

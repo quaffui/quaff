@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QToolbar — Toolbar",
+      "QToolbar — Toolbar for Svelte",
       "Keep related actions together with QToolbar for Svelte. Explore floating, docked, and vertical Material 3 toolbars with interactive examples."
     )
   );

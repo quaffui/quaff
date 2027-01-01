@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QChip — Chip",
+      "QChip — Chip for Svelte",
       "Use Material 3 assist, filter, input, and suggestion chips in Svelte. Explore QChip selection, avatars, disabled states, styling, and events."
     )
   );

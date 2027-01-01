@@ -12,7 +12,7 @@
 
   useMeta(
     pageMeta(
-      "QSelect — Select & Combobox",
+      "QSelect — Svelte Select & Combobox",
       "Choose one or multiple options with QSelect for Svelte. Explore filtering, custom displays, validation, dynamic options, localization, and keyboard use."
     )
   );

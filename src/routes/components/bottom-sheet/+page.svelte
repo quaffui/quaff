@@ -21,7 +21,7 @@
 
   useMeta(
     pageMeta(
-      "QBottomSheet — Bottom Sheet",
+      "QBottomSheet — Bottom Sheet for Svelte",
       "Add standard and modal bottom sheets to your Svelte app with QBottomSheet. Explore expandable content, actions, and component composition."
     )
   );

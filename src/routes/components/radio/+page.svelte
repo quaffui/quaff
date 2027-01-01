@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QRadio — Radio Button",
+      "QRadio — Radio Button for Svelte",
       "Choose one option from a group with QRadio for Svelte. Explore value binding, list integration, dynamic options, disabled states, and keyboard access."
     )
   );

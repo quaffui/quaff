@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "Linear & Circular Progress",
+      "Linear & Circular Progress for Svelte",
       "Show task progress with linear and circular indicators for Svelte. Compare measured and indeterminate progress, buffers, expressive styles, and custom ranges."
     )
   );

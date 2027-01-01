@@ -12,7 +12,7 @@
 
   useMeta(
     pageMeta(
-      "QBtn — Button",
+      "QBtn — Button for Svelte",
       "Create Material 3 buttons in Svelte with QBtn. Explore filled, outlined, text, and expressive styles, loading states, icons, and toggle buttons."
     )
   );

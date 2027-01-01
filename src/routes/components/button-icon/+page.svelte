@@ -10,7 +10,7 @@
 
   useMeta(
     pageMeta(
-      "QIconBtn — Icon Button",
+      "QIconBtn — Icon Button for Svelte",
       "Add compact icon actions with QIconBtn for Svelte. Explore Material 3 variants, toggle states, expressive shapes, sizes, and loading feedback."
     )
   );

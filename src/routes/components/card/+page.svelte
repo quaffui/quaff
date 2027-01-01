@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QCard — Card",
+      "QCard — Card for Svelte",
       "Arrange content with Quaff's Material 3 cards for Svelte. Explore card variants, images, horizontal sections, structured content, and actions."
     )
   );

@@ -22,7 +22,7 @@
 
   useMeta(
     pageMeta(
-      "QList — Lists & Items",
+      "QList — Lists & Items for Svelte",
       "Build Material 3 lists in Svelte with QList and QItem. Explore icons, avatars, selection, multiple actions, expressive styles, and multiline content."
     )
   );

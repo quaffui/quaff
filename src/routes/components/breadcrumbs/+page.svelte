@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QBreadcrumbs — Breadcrumbs",
+      "QBreadcrumbs — Breadcrumbs for Svelte",
       "Build breadcrumb navigation in Svelte with QBreadcrumbs. Customize separators, icons, spacing, active colors, links, and item content."
     )
   );

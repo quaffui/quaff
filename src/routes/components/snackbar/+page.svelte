@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QSnackbar — Snackbar",
+      "QSnackbar — Snackbar for Svelte",
       "Give brief feedback with QSnackbar for Svelte. Explore messages, optional actions, close buttons, placement, accessibility, and the Notify utility."
     )
   );

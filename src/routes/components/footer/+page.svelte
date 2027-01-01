@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QFooter — Footer",
+      "QFooter — Footer for Svelte",
       "Keep links and actions within reach with QFooter for Svelte. Explore visibility, custom height, scroll reveal, and integration with app layouts."
     )
   );

@@ -13,7 +13,7 @@
 
   useMeta(
     pageMeta(
-      "QSeparator — Divider",
+      "QSeparator — Divider for Svelte",
       "Separate content with QSeparator for Svelte. Try horizontal and vertical dividers, text labels, inset spacing, custom colors, and decorative separators."
     )
   );

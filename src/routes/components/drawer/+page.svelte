@@ -24,7 +24,7 @@
 
   useMeta(
     pageMeta(
-      "QDrawer — Navigation Drawer",
+      "QDrawer — Navigation Drawer for Svelte",
       "Build side navigation with QDrawer for Svelte. Explore expandable groups, overlay and persistent modes, custom widths, and QLayout integration."
     )
   );

@@ -20,7 +20,7 @@
 
   useMeta(
     pageMeta(
-      "QMenu — Popup Menu",
+      "QMenu — Popup Menu for Svelte",
       "Create anchored popup menus with QMenu for Svelte. Explore expressive styling, custom targets, positioning, interactive content, and dialog use."
     )
   );

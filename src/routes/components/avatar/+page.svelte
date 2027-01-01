@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QAvatar — Avatar",
+      "QAvatar — Avatar for Svelte",
       "Display photos, initials, icons, or video with Quaff's Svelte avatar component. Explore sizes, shapes, custom content, and accessible examples."
     )
   );

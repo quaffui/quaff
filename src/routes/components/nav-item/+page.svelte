@@ -10,7 +10,7 @@
 
   useMeta(
     pageMeta(
-      "QNavItem — Navigation Items & Groups",
+      "QNavItem — Svelte Navigation Items",
       "Link destinations with QNavItem and organize them with QNavGroup. Build Svelte drawer, bar, and rail navigation with icons and expandable groups."
     )
   );

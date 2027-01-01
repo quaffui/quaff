@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QSwitch — Switch",
+      "QSwitch — Switch for Svelte",
       "Toggle settings with QSwitch for Svelte. Explore labels, icons, two-way binding, disabled states, list integration, events, and accessible usage."
     )
   );
