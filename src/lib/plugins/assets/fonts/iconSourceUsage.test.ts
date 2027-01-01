@@ -235,6 +235,23 @@ describe("precise icon source usage", () => {
     }
   });
 
+  it("reports embedded CSS warnings on their Svelte source lines", async () => {
+    const usage = await collect(`
+      <script>
+        const label = "Home";
+      </script>
+      <p>{label}</p>
+
+      <style>
+        .q-icon::before {
+          content: var(--glyph);
+        }
+      </style>
+    `);
+
+    expect(usage.unresolved).toMatchObject([{ line: 9 }]);
+  });
+
   it("throws for malformed source so development can keep its last valid font", async () => {
     await expect(collect("<script>const icon = ;</script>")).rejects.toThrow(
       "Could not parse icon usage"

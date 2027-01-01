@@ -725,7 +725,7 @@ export class AssetUsageState {
 
   private getIconSourceOptions(file: string) {
     if (this.shouldParseIconUsage()) {
-      return { file };
+      return { file: isAbsolute(file) ? this.getDisplayPath(file) : file };
     }
   }
 }

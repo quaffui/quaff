@@ -27,6 +27,7 @@ export class IconFontStylesheet {
   private readonly display;
   private readonly strategy;
   private availableNames: Promise<Set<string>> | undefined;
+  private reportedWarnings = new Set<string>();
   private readonly selections = new WeakMap<FontSourceUsage, Promise<Set<string>>>();
   private readonly stylesheets = new Map<string, Promise<string>>();
 
@@ -79,15 +80,58 @@ export class IconFontStylesheet {
     return getOrCreateCachedValue(this.selections, usage, async () => {
       const availableNames = await this.getAvailableNames();
 
+      if (this.strategy === "hard" && this.warn) {
+        this.reportUnresolvedIcons(usage.sources);
+      }
+
       return collectIconNames(
         usage.sources,
         availableNames,
         this.options.safelist ?? [],
         usage.components,
-        this.strategy,
-        this.warn
+        this.strategy
       );
     });
+  }
+
+  private reportUnresolvedIcons(sources: readonly SourceUsage[]) {
+    const current = new Set<string>();
+    const messages: string[] = [];
+    const verbose = process.env.QUAFF_DEBUG_ICONS === "1";
+
+    for (const { iconUsage } of sources) {
+      if (!iconUsage?.unresolved.length) {
+        continue;
+      }
+
+      const { file = "source", unresolved } = iconUsage;
+
+      for (const { line, expression, reason } of unresolved) {
+        // Ignore line shifts caused by unrelated edits.
+        const key = JSON.stringify([file, expression, reason]);
+
+        if (!this.reportedWarnings.has(key) && !current.has(key)) {
+          const location = line ? `${file}:${line}` : file;
+          messages.push(verbose ? `${location} ${expression} — ${reason}` : location);
+        }
+
+        current.add(key);
+      }
+    }
+
+    this.reportedWarnings = current;
+
+    if (!messages.length) {
+      return;
+    }
+
+    const more = messages.length > 1 ? ` (${messages.length - 1} more)` : "";
+    const summary = verbose
+      ? messages.join("\n")
+      : `${messages[0]}${more}. Set QUAFF_DEBUG_ICONS=1 for details.`;
+    this.warn?.(
+      `[quaff:fonts] Unresolved icon usage at ${summary} Use fonts.icons.safelist for runtime icons or include for dynamic components.`
+    );
   }
 
   private async createStylesheet(names: Set<string> | undefined) {
@@ -156,8 +200,7 @@ export async function collectIconNames(
   availableNames: ReadonlySet<string>,
   safelist: readonly string[],
   componentNames: ReadonlySet<ComponentName>,
-  strategy: IconPruningStrategy = "soft",
-  warn?: (message: string) => void
+  strategy: IconPruningStrategy = "soft"
 ): Promise<Set<string>> {
   const usages = [...sources];
   const names = new Set<string>();
@@ -184,7 +227,7 @@ export async function collectIconNames(
   }
 
   for (const usage of usages) {
-    addMatchingCandidates(usage, availableNames, names, strategy, warn);
+    addMatchingCandidates(usage, availableNames, names, strategy);
   }
 
   return new Set([...names].sort());
@@ -204,17 +247,12 @@ function addMatchingCandidates(
   usage: SourceUsage,
   availableNames: ReadonlySet<string>,
   names: Set<string>,
-  strategy: IconPruningStrategy,
-  warn?: (message: string) => void
+  strategy: IconPruningStrategy
 ) {
   const candidates = strategy === "soft" ? usage.candidates : usage.iconUsage?.names;
 
   if (!candidates) {
     throw new Error("[quaff:fonts] The hard strategy requires parsed icon sources.");
-  }
-
-  if (strategy === "hard") {
-    reportUnresolvedIcons(usage, warn);
   }
 
   for (const candidate of candidates) {
@@ -234,19 +272,6 @@ function addComponentChildren(name: ComponentName, dependencies: Set<ComponentNa
 
 function isComponentName(name: string): name is ComponentName {
   return Object.hasOwn(COMPONENT_DEFINITIONS, name);
-}
-
-function reportUnresolvedIcons(usage: SourceUsage, warn: ((message: string) => void) | undefined) {
-  if (!warn || !usage.iconUsage?.unresolved.length) {
-    return;
-  }
-
-  const { file, unresolved } = usage.iconUsage;
-  const expressions = [...new Set(unresolved.map(({ expression }) => expression))];
-
-  warn(
-    `[quaff:fonts] Cannot determine every icon in ${file ?? "source"}: ${expressions.join(", ")}. Use include for dynamically selected Quaff components, and fonts.icons.safelist for constructed or externally supplied icon names.`
-  );
 }
 
 async function readComponentSources(
