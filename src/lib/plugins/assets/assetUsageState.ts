@@ -24,7 +24,7 @@ import {
   type CssSelection,
   type NormalizedSafelist,
 } from "./componentStyles.js";
-import type { FontSourceUsage } from "./fonts/iconFontStylesheet.js";
+import type { FontSourceUsage, IconFontStylesheet } from "./fonts/iconFontStylesheet.js";
 import type { QuaffAssetsOptions } from "./assetOptions.js";
 import type { ResolvedConfig } from "vite";
 
@@ -83,7 +83,8 @@ export class AssetUsageState {
     private readonly config: ResolvedConfig,
     private readonly options: QuaffAssetsOptions,
     private readonly rootLayoutFile: string | undefined,
-    private readonly readCssFile: CssAssetReader = (file) => readFile(file, "utf8")
+    private readonly readCssFile: CssAssetReader = (file) => readFile(file, "utf8"),
+    private readonly icons?: IconFontStylesheet
   ) {
     const sourceDirectories = options.sourceDir ?? "src";
     const directories =
@@ -355,6 +356,7 @@ export class AssetUsageState {
     read: () => Promise<string> | string
   ) {
     const previous = this.sources.get(file);
+    const previousFontUsage = this.fontUsage;
     const isPreviouslyShared = this.sharedSources.has(file);
     const isPreviousServerEntry = this.serverEntries.has(file);
 
@@ -369,10 +371,22 @@ export class AssetUsageState {
         this.fontUsage = undefined;
       }
 
+      // An edit can change the candidates in one file without changing the app's glyphs.
+      if (!hasStylesheetChanged && hasIconUsageChanged && previousFontUsage && this.icons) {
+        const before = await previousFontUsage;
+        const after = await this.getFontUsage();
+        const previousIcons = await this.icons.getSelection(before);
+        const nextIcons = await this.icons.getSelection(after);
+
+        return !hasSameValues(previousIcons, nextIcons);
+      }
+
       this.currentCss = stylesheet;
 
       return hasStylesheetChanged || hasIconUsageChanged;
     } catch (error) {
+      this.fontUsage = previousFontUsage;
+
       if (previous) {
         this.sources.set(file, previous);
       } else {

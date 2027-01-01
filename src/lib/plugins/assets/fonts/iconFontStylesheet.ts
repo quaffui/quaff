@@ -70,7 +70,7 @@ export class IconFontStylesheet {
     }
   }
 
-  private getSelection(usage: FontSourceUsage | undefined): Promise<Set<string>> {
+  getSelection(usage: FontSourceUsage | undefined): Promise<Set<string>> {
     if (!usage) {
       throw new Error(
         "[quaff:assets] Icon usage is required when fonts.icons.stripUnused is enabled."
