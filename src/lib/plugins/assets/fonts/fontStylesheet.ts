@@ -7,7 +7,7 @@ import type { ResolvedConfig } from "vite";
 export class FontStylesheet {
   readonly assets: FontAssetStore;
   readonly needsUsage: boolean;
-  private readonly icons: IconFontStylesheet | undefined;
+  readonly icons: IconFontStylesheet | undefined;
   private roboto: Promise<string> | undefined;
 
   constructor(

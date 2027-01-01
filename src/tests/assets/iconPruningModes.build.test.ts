@@ -49,6 +49,44 @@ const INITIAL_SOURCE = `<script>
 <p>Initial prose.</p>`;
 
 describe("icon pruning modes through Vite", () => {
+  it.each(["soft", "hard"] as const)(
+    "only invalidates %s icon CSS when the stylesheet changes",
+    async (strategy) => {
+      const fixture = await createFontFixture(
+        {
+          "routes/+layout.svelte": '<QIcon name="home" />',
+          "App.svelte": "<p>Yesterday</p>",
+        },
+        {
+          css: { stripUnused: true },
+          fonts: { roboto: false, icons: { strategy, stripUnused: true, styles: ["outlined"] } },
+        }
+      );
+      const server = await fixture.start();
+      const initialCss = await readDevelopmentCss(server);
+
+      async function edit(source: string) {
+        const path = await fixture.write("App.svelte", source);
+
+        return updateDevelopmentSource(fixture.plugin, server, path, source);
+      }
+
+      expect(await edit("<p>Tomorrow</p>")).toBeUndefined();
+      expect(await edit('<QIcon name="home" />')).toBeUndefined();
+      expect(await readDevelopmentCss(server)).toBe(initialCss);
+
+      expect(await edit('<QIcon name="home" class="q-pa-xl" />')).toBeDefined();
+      expect(await readDevelopmentCss(server)).toContain(".q-pa-xl");
+
+      expect(await edit('<QIcon name="sailing" class="q-pa-xl" />')).toBeDefined();
+      const css = await readDevelopmentCss(server);
+      await expectShapedIcons(await readDevelopmentFont(fixture.root, css), ["home", "sailing"]);
+
+      expect(await edit('<QIcon name="home" class="q-pa-xl" />')).toBeDefined();
+      expect(await readDevelopmentCss(server)).not.toBe(css);
+    }
+  );
+
   it("keeps resolved values, component defaults and safelists without changing the implicit soft default", async () => {
     const files = {
       "routes/+layout.svelte": "<main>Text</main>",

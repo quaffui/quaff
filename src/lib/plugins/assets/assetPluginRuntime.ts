@@ -62,22 +62,28 @@ export class AssetPluginRuntime {
     }
 
     this.rootLayoutFile = resolveRootLayout(config.root, this.options.rootLayout);
-    this.state = new AssetUsageState(config, this.options, this.rootLayoutFile, this.readCssFile);
 
     if (this.options.fonts) {
       this.fonts = new FontStylesheet(config, this.options.fonts);
     }
+
+    this.state = this.createUsageState();
+  }
+
+  private createUsageState() {
+    return new AssetUsageState(
+      this.config,
+      this.options,
+      this.rootLayoutFile,
+      this.readCssFile,
+      this.fonts?.icons
+    );
   }
 
   async initialize(watchFile: (file: string) => void) {
     // Build watchers can miss file creation events, so each build needs a fresh scan.
     if (this.config.command === "build") {
-      this.state = new AssetUsageState(
-        this.config,
-        this.options,
-        this.rootLayoutFile,
-        this.readCssFile
-      );
+      this.state = this.createUsageState();
     }
 
     await this.state.ensureInitialized();
