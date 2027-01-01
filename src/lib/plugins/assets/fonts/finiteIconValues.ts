@@ -1,3 +1,5 @@
+import { isReference } from "../namespaceUsage.js";
+
 export interface SyntaxNode {
   type: string;
   [key: string]: unknown;
@@ -12,6 +14,7 @@ interface Scope {
 interface Binding {
   node: SyntaxNode;
   expression?: SyntaxNode;
+  snippetArguments?: (SyntaxNode | undefined)[];
   isMutable: boolean;
   isWritten?: boolean;
 }
@@ -33,6 +36,7 @@ interface SyntaxIndex {
   parents: WeakMap<SyntaxNode, SyntaxNode>;
   nodes: SyntaxNode[];
   globalScope: Scope;
+  hasSnippets?: boolean;
 }
 
 interface EvaluationState {
@@ -163,7 +167,7 @@ function bindVariable(node: SyntaxNode, scope: Scope, parent?: SyntaxNode) {
   bindPattern(readNode(node.id), declarationScope, readNode(node.init), parent?.kind !== "const");
 }
 
-function bindNodeScope(node: SyntaxNode, scope: Scope, outerScope: Scope, parent?: SyntaxNode) {
+function bindNodeScope(node: SyntaxNode, scope: Scope, parent?: SyntaxNode) {
   if (FUNCTION_TYPES.has(node.type)) {
     if (node.type === "FunctionExpression") {
       bindPattern(readNode(node.id), scope, node);
@@ -178,7 +182,6 @@ function bindNodeScope(node: SyntaxNode, scope: Scope, outerScope: Scope, parent
       bindPattern(readNode(node.id), scope);
       return;
     case "SnippetBlock":
-      bindPattern(readNode(node.expression), outerScope);
       readNodes(node.parameters).forEach((parameter) => bindPattern(parameter, scope));
       return;
     case "EachBlock":
@@ -242,6 +245,19 @@ function visitSyntax(
 
   if (node.type === "FunctionDeclaration" || node.type === "ClassDeclaration") {
     bindPattern(readNode(node.id), scope, node.type === "FunctionDeclaration" ? node : undefined);
+  } else if (node.type === "SnippetBlock") {
+    const identifier = readNode(node.expression);
+    const isRootSnippet = parent && !index.parents.has(parent);
+    let declarationScope = scope;
+
+    // Keep a root snippet visible to the instance even when the module owns the same name.
+    if (isRootSnippet && scope.parent) {
+      const hasModuleBinding = index.globalScope.bindings.has(String(identifier?.name));
+      declarationScope = hasModuleBinding ? scope.parent : index.globalScope;
+    }
+
+    bindPattern(identifier, declarationScope);
+    index.hasSnippets = true;
   }
 
   let current = scope;
@@ -251,12 +267,13 @@ function visitSyntax(
   }
 
   index.scopes.set(node, current);
-  bindNodeScope(node, current, scope, parent);
+  bindNodeScope(node, current, parent);
 
   for (const child of readSyntaxChildren(node)) {
-    const isOutsideEachScope =
-      node.type === "EachBlock" && (child === node.expression || child === node.fallback);
-    visitSyntax(child, isOutsideEachScope ? scope : current, index, node);
+    const shouldUseOuterScope =
+      (node.type === "EachBlock" && (child === node.expression || child === node.fallback)) ||
+      (node.type === "SnippetBlock" && child === node.expression);
+    visitSyntax(child, shouldUseOuterScope ? scope : current, index, node);
   }
 }
 
@@ -290,6 +307,80 @@ function markTargetWritten(target: SyntaxNode | undefined, index: SyntaxIndex) {
   children.forEach((child) => markTargetWritten(child, index));
 }
 
+function findSnippet(
+  reference: SyntaxNode | undefined,
+  index: SyntaxIndex,
+  depth = 0
+): SyntaxNode | undefined {
+  if (reference?.type !== "Identifier" || depth >= MAX_DEPTH) {
+    return;
+  }
+
+  const binding = findBinding(reference.name, index.scopes.get(reference));
+
+  if (binding?.expression?.type === "Identifier" && !binding.isMutable) {
+    return findSnippet(binding.expression, index, depth + 1);
+  }
+
+  const snippet = binding && index.parents.get(binding.node);
+
+  if (binding && snippet?.type === "SnippetBlock" && snippet.expression === binding.node) {
+    return snippet;
+  }
+}
+
+function readSnippetArguments(node: SyntaxNode, snippet: SyntaxNode, index: SyntaxIndex) {
+  const parent = index.parents.get(node);
+
+  if (!parent || !isReference(node, parent, index.parents)) {
+    return;
+  }
+
+  // Local const aliases are tracked at their own call sites. Exported ones can have other callers.
+  if (parent.type === "VariableDeclarator" && findSnippet(readNode(parent.id), index) === snippet) {
+    const declaration = index.parents.get(parent);
+
+    if (declaration && index.parents.get(declaration)?.type !== "ExportNamedDeclaration") {
+      return;
+    }
+  }
+
+  if (node === snippet.expression) {
+    const fragment = index.parents.get(snippet);
+    const owner = fragment && index.parents.get(fragment);
+
+    // A snippet declared directly inside a component is also passed as a prop.
+    if (owner?.type !== "Component" && owner?.type !== "SvelteComponent") {
+      return;
+    }
+  }
+
+  // An indirect reference can supply other arguments. Keep direct values but mark them incomplete.
+  const callee = parent.type === "ConditionalExpression" && parent.test !== node ? parent : node;
+  const call = index.parents.get(callee);
+  return call?.callee === callee ? readNodes(call.arguments) : [];
+}
+
+function bindSnippetArguments(node: SyntaxNode, index: SyntaxIndex) {
+  const snippet = findSnippet(node, index);
+  const args = snippet && readSnippetArguments(node, snippet, index);
+
+  if (!snippet || !args) {
+    return;
+  }
+
+  const scope = index.scopes.get(snippet);
+
+  for (const [position, parameter] of readNodes(snippet.parameters).entries()) {
+    const binding = scope?.bindings.get(String(parameter.name));
+
+    if (binding?.node === parameter) {
+      binding.snippetArguments ??= [];
+      binding.snippetArguments.push(args[position]);
+    }
+  }
+}
+
 function createSyntaxIndex(root: unknown): SyntaxIndex {
   const index: SyntaxIndex = {
     scopes: new WeakMap(),
@@ -312,8 +403,11 @@ function createSyntaxIndex(root: unknown): SyntaxIndex {
     visitSyntax(syntax, index.globalScope, index);
   }
 
+  // A render can precede its snippet. Link arguments after all declarations are in scope.
   for (const node of index.nodes) {
-    if (["AssignmentExpression", "UpdateExpression", "BindDirective"].includes(node.type)) {
+    if (index.hasSnippets && node.type === "Identifier") {
+      bindSnippetArguments(node, index);
+    } else if (["AssignmentExpression", "UpdateExpression", "BindDirective"].includes(node.type)) {
       markTargetWritten(readNode(node.left ?? node.argument ?? node.expression), index);
     }
   }
@@ -333,13 +427,15 @@ function evaluateIdentifier(
     return createValues([undefined]);
   }
 
-  if (!binding?.expression) {
+  if (!binding || active.has(binding.node)) {
     return createValues([], false);
   }
 
-  active.add(node);
-  const result = read(binding.expression);
-  active.delete(node);
+  active.add(binding.node);
+  const result = binding.snippetArguments
+    ? mergeValues(binding.snippetArguments.map(read))
+    : read(binding.expression);
+  active.delete(binding.node);
 
   return createValues(result.values, result.complete && !binding.isMutable && !binding.isWritten);
 }
@@ -510,6 +606,14 @@ export function createFiniteIconEvaluator(root: unknown) {
       const node = readNode(contextNode);
 
       return findBinding(name, node ? index.scopes.get(node) : undefined)?.node;
+    },
+
+    getSnippetBody(node: SyntaxNode) {
+      const expression = readNode(node.expression);
+      const call =
+        expression?.type === "ChainExpression" ? readNode(expression.expression) : expression;
+      const reference = node.type === "RenderTag" ? readNode(call?.callee) : node;
+      return readNode(findSnippet(reference, index)?.body);
     },
 
     getValues(expression: unknown, contextNode?: unknown): FiniteIconValues {

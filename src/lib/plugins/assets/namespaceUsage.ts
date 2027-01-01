@@ -270,10 +270,10 @@ function getStaticPropertyName(node: SyntaxNode, computed: boolean): string | un
   }
 }
 
-function isReference(
+export function isReference(
   node: SyntaxNode,
   parent: SyntaxNode,
-  parents: Map<SyntaxNode, SyntaxNode | undefined>
+  parents: Pick<SyntaxIndex["parents"], "get">
 ) {
   if (
     parent.type.startsWith("Import") ||
