@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QColorPicker — Color Picker",
+      "QColorPicker — Color Picker for Svelte",
       "Choose HEX and RGB colors with QColorPicker for Svelte. Try editable fields, an inline visual editor, opacity controls, and localized labels."
     )
   );

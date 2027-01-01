@@ -21,7 +21,7 @@
 
   useMeta(
     pageMeta(
-      "QSideSheet — Side Sheet",
+      "QSideSheet — Side Sheet for Svelte",
       "Keep supporting details beside your content with QSideSheet for Svelte. Explore standard and modal sheets, placement, shape, and practical examples."
     )
   );

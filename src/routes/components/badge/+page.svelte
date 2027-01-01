@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QBadge — Badge",
+      "QBadge — Badge for Svelte",
       "Show counts, notification dots, and short status labels with QBadge. See how to position Svelte badges on icons or alongside text."
     )
   );

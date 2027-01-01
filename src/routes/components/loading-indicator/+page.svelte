@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QLoadingIndicator — Loading Indicator",
+      "QLoadingIndicator — Loader for Svelte",
       "Show short waits with Quaff's animated Material 3 loading indicator for Svelte. Try contained styles, sizes, colors, and button or card examples."
     )
   );

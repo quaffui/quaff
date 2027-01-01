@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QIcon — Icon",
+      "QIcon — Icon for Svelte",
       "Display Material Symbols, images, and SVG icons with QIcon for Svelte. Customize size, color, and fill, with guidance for accessible icon labels."
     )
   );

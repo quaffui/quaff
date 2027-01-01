@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QSearch — Search",
+      "QSearch — Search Bar for Svelte",
       "Help users find content with QSearch for Svelte. Explore basic and expressive search views, full-screen search, and keyboard accessibility."
     )
   );

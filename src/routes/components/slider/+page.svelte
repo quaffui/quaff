@@ -10,7 +10,7 @@
 
   useMeta(
     pageMeta(
-      "QSlider — Slider & Range Slider",
+      "QSlider — Svelte Slider & Range Input",
       "Select single values or ranges with QSlider for Svelte. Try centered sliders, stops, value indicators, expressive styles, and keyboard controls."
     )
   );

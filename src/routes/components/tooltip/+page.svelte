@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QTooltip — Tooltip",
+      "QTooltip — Tooltip for Svelte",
       "Add contextual help with QTooltip for Svelte. Customize placement, offsets, delays, targets, rich content, styling, and programmatic visibility."
     )
   );

@@ -10,7 +10,7 @@
 
   useMeta(
     pageMeta(
-      "QSplitBtn — Split Button",
+      "QSplitBtn — Split Button for Svelte",
       "Pair a primary action with a menu of related choices using QSplitBtn for Svelte. Explore variants, sizes, loading states, icons, and keyboard controls."
     )
   );

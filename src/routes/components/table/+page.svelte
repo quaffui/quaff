@@ -12,7 +12,7 @@
 
   useMeta(
     pageMeta(
-      "QTable — Data Table",
+      "QTable — Data Table for Svelte",
       "Display structured data with QTable for Svelte. Configure columns, pagination, sorting, value formatting, custom cells, localization, and row actions."
     )
   );

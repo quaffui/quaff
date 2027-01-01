@@ -60,7 +60,7 @@
 
   useMeta(
     pageMeta(
-      "Components",
+      "Material Design 3 Components for Svelte",
       "Explore Quaff's Material 3 components for Svelte 5, from buttons and form fields to navigation and overlays, with live examples and API docs."
     )
   );
@@ -339,7 +339,7 @@
 
 <QDocs
   docName="Components"
-  docDescription="Explore components for navigation, forms, content, and feedback. Each page includes practical examples and API details to help you build your interface."
+  docDescription="Browse Quaff's Material Design 3 components for Svelte 5. Open a component to try live examples and read its API reference."
 >
   {#snippet display()}
     <div class="row q-gap-lg q-pa-lg items-center">

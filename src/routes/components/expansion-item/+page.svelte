@@ -19,7 +19,7 @@
 
   useMeta(
     pageMeta(
-      "QExpansionItem — Accordion",
+      "QExpansionItem — Accordion for Svelte",
       "Reveal details with QExpansionItem for Svelte. Build accordions, exclusive groups, and expandable lists with custom summaries and separate link actions."
     )
   );

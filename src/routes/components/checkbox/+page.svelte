@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QCheckbox — Checkbox",
+      "QCheckbox — Checkbox for Svelte",
       "Collect checked, unchecked, and indeterminate choices with QCheckbox for Svelte. Learn value binding, disabled states, events, and accessibility."
     )
   );

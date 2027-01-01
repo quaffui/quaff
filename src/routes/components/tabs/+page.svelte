@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QTabs — Tabs",
+      "QTabs — Tabs for Svelte",
       "Switch between related views with QTabs for Svelte. Explore primary, secondary, and vertical tabs, router links, panels, and keyboard navigation."
     )
   );

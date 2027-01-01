@@ -19,7 +19,7 @@
 
   useMeta(
     pageMeta(
-      "QHeader — App Bar",
+      "QHeader — App Bar for Svelte",
       "Build Material 3 app bars with QHeader for Svelte. Explore titles, subtitles, flexible heights, search, and headers that collapse or reveal on scroll."
     )
   );

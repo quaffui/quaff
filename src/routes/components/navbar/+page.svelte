@@ -12,7 +12,7 @@
 
   useMeta(
     pageMeta(
-      "QNavbar — Navigation Bar",
+      "QNavbar — Navigation Bar for Svelte",
       "Navigate between primary destinations with QNavbar for Svelte. Explore badges, horizontal items, active links, custom labels, and QLayout integration."
     )
   );

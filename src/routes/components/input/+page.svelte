@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QInput — Text Input",
+      "QInput — Text Input for Svelte",
       "Use QInput for Svelte to enter text, check an email address, format a phone number, or search a list."
     )
   );

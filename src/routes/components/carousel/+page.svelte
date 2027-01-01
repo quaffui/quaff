@@ -9,7 +9,7 @@
 
   useMeta(
     pageMeta(
-      "QCarousel — Carousel",
+      "QCarousel — Carousel for Svelte",
       "Browse visual collections with QCarousel for Svelte. Compare multi-browse, uncontained, hero, centered hero, and full-screen Material 3 layouts."
     )
   );

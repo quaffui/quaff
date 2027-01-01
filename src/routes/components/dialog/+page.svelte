@@ -10,7 +10,7 @@
 
   useMeta(
     pageMeta(
-      "QDialog — Dialog",
+      "QDialog — Dialog for Svelte",
       "Present dialogs in your Svelte app with QDialog. Explore modal, persistent, positioned, and full-screen dialogs with programmatic controls."
     )
   );

@@ -11,7 +11,7 @@
 
   useMeta(
     pageMeta(
-      "QTime — Time Picker",
+      "QTime — Time Picker for Svelte",
       "Pick times with QTime for Svelte using clock dial or text input. Explore modal and docked modes, adaptive layouts, validation, and localization."
     )
   );

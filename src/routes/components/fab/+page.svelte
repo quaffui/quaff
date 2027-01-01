@@ -21,7 +21,7 @@
 
   useMeta(
     pageMeta(
-      "QFab — Floating Action Buttons",
+      "QFab — Floating Action Buttons for Svelte",
       "Highlight primary actions with Quaff's Svelte floating action buttons. Explore expressive FABs, extended labels, action menus, and placement."
     )
   );
