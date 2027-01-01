@@ -22,6 +22,8 @@ const COMPONENT_CSS_PREFIX = "virtual:quaff/";
 // Keep SSR CSS discoverable and query imports inside Vite's allowed source root.
 const VIRTUAL_CSS_PATH = "/@quaff/virtual.css";
 const DEFAULT_ROOT_LAYOUT = "src/routes/+layout.svelte";
+// Limit Vite's DEP_VERSION_RE to the entire query so raw and style requests stay untouched.
+const VITE_DEPENDENCY_VERSION_QUERY_PATTERN = /^\?v=[\w.-]+\b$/;
 export const ASSET_PLUGIN_NAME = "quaff:assets";
 const FONT_SCSS_PATH = normalizePath(
   fileURLToPath(new URL("../../css/fonts.scss", import.meta.url))
@@ -159,8 +161,10 @@ export class AssetPluginRuntime {
     return fontCss + css;
   }
 
-  async injectStylesheetImport(code: string, id: string) {
-    if (id.includes("?")) {
+  async injectStylesheetImport(code: string, moduleId: string) {
+    const { path: id, suffix } = splitImportId(moduleId);
+
+    if (suffix && !VITE_DEPENDENCY_VERSION_QUERY_PATTERN.test(suffix)) {
       return;
     }
 
