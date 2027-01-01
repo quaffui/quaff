@@ -1,4 +1,6 @@
 import { isReference } from "../namespaceUsage.js";
+import { expandTemplate } from "../templateValues.js";
+import type { TemplateLiteral } from "estree";
 
 export interface SyntaxNode {
   type: string;
@@ -42,6 +44,7 @@ interface SyntaxIndex {
 interface EvaluationState {
   index: SyntaxIndex;
   active: Set<SyntaxNode>;
+  classTemplate?: SyntaxNode;
 }
 
 type ReadValues = (node: unknown) => Values;
@@ -440,18 +443,38 @@ function evaluateIdentifier(
   return createValues(result.values, result.complete && !binding.isMutable && !binding.isWritten);
 }
 
-function evaluateTemplate(node: SyntaxNode, read: ReadValues) {
-  const quasis = readNodes(node.quasis).map(
-    (quasi) => quasi.value as { cooked?: string; raw: string }
+function evaluateTemplate(node: SyntaxNode, read: ReadValues, isClass: boolean) {
+  const isAttribute = node.type === "Attribute";
+  const expressions = readNodes(isAttribute ? node.value : node.expressions).map(read);
+  const parts = expressions.map(({ values }) =>
+    values.map((value) => String(isAttribute ? (value ?? "") : value))
   );
-  let result = createValues([quasis[0].cooked ?? quasis[0].raw]);
-  readNodes(node.expressions).forEach((expression, index) => {
+
+  const result = expandTemplate(parts, {
+    quasis: node.quasis as TemplateLiteral["quasis"] | undefined,
+    splitWords: isClass,
+    limit: MAX_VALUES,
+  });
+  return {
+    values: result.values,
+    complete: result.complete && expressions.every((part) => part.complete),
+  };
+}
+
+// Inside a string, arrays join with commas. Only standalone class arrays use Svelte's class list rules.
+function evaluateArrayText(node: SyntaxNode, read: ReadValues) {
+  const elements = node.elements as (SyntaxNode | null)[];
+  let result = createValues([""]);
+
+  for (const [index, element] of elements.entries()) {
+    const values = element ? read(element) : createValues([""]);
+    const separator = index ? "," : "";
     result = combineValues(
       result,
-      read(expression),
-      (left, right) => String(left) + right + (quasis[index + 1].cooked ?? quasis[index + 1].raw)
+      values,
+      (left, right) => String(left) + separator + (right ?? "")
     );
-  });
+  }
 
   return result;
 }
@@ -525,8 +548,14 @@ function evaluate(
       return node.operator === "+"
         ? combineValues(read(node.left), read(node.right), addValues)
         : createValues([], false);
+    case "Attribute":
     case "TemplateLiteral":
-      return evaluateTemplate(node, read);
+      return evaluateTemplate(node, read, state.classTemplate === node);
+    case "ArrayExpression":
+      return state.classTemplate?.type === "Attribute" ||
+        state.classTemplate?.type === "TemplateLiteral"
+        ? evaluateArrayText(node, read)
+        : createValues([], false);
     case "CallExpression":
       return evaluateCall(node, read, current, depth, state);
     default:
@@ -620,7 +649,9 @@ export function createFiniteIconEvaluator(root: unknown) {
       const node = readNode(expression);
       const context = readNode(contextNode) ?? node;
       const scope = context ? (index.scopes.get(context) ?? index.globalScope) : index.globalScope;
-      const result = evaluate(node, scope, 0, { index, active: new Set() });
+      const classTemplate =
+        context?.type === "Attribute" && context.name === "class" ? node : undefined;
+      const result = evaluate(node, scope, 0, { index, active: new Set(), classTemplate });
 
       return {
         values: new Set(

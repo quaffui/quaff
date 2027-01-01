@@ -33,6 +33,7 @@ export interface IconSourceUsage {
 interface IconSourceOptions {
   isLibrary?: boolean;
   syntax?: AST.Root;
+  evaluator?: ReturnType<typeof createFiniteIconEvaluator>;
 }
 
 const PRIVATE_ICON_PROPS: Readonly<Record<string, readonly string[]>> = {
@@ -96,13 +97,14 @@ export async function collectIconSourceUsage(
     throw new Error(`[quaff:fonts] Could not parse icon usage in ${file}.`);
   }
 
-  new SourceIconCollector(code, file, syntax, usage, !!options.isLibrary).collect();
+  new SourceIconCollector(code, file, syntax, usage, options).collect();
 
   return usage;
 }
 
 class SourceIconCollector {
   private readonly evaluator: ReturnType<typeof createFiniteIconEvaluator>;
+  private readonly isLibrary: boolean;
   private readonly templateSources: WeakMap<SyntaxNode, SyntaxNode>;
   private readonly escapingExpressions: (SyntaxNode | undefined)[];
   private readonly escapedBindings = new WeakMap<SyntaxNode, boolean>();
@@ -116,9 +118,10 @@ class SourceIconCollector {
     file: string,
     root: AST.Root,
     private readonly usage: IconSourceUsage,
-    private readonly isLibrary: boolean
+    options: IconSourceOptions
   ) {
-    this.evaluator = createFiniteIconEvaluator(root);
+    this.isLibrary = !!options.isLibrary;
+    this.evaluator = options.evaluator ?? createFiniteIconEvaluator(root);
     this.templateSources = collectTemplateSources(this.evaluator.nodes);
     this.offset = /\.(?:svelte|html)$/.test(file) ? 0 : SCRIPT_WRAPPER_LENGTH;
 
@@ -744,37 +747,24 @@ class SourceIconCollector {
       return;
     }
 
-    const values = readAttributeValues(attribute);
+    const expression = readAttributeExpression(attribute);
 
-    if (values.length > 1 && values.some((value) => value.type === "ExpressionTag")) {
-      this.report(
-        attribute,
-        "Use a finite template expression or safelist interpolated icon attributes."
-      );
+    if (!expression) {
+      return;
+    }
+
+    if (expression.type === "Text") {
+      this.addNames(String(expression.data), attribute, prefix);
 
       return;
     }
 
-    if (attribute.type === "BindDirective") {
-      this.collectValues(attribute.expression as SyntaxNode, attribute, path.slice(1), prefix);
+    const snippet = path[0] === "children" && this.evaluator.getSnippetBody(expression);
 
-      return;
-    }
-
-    for (const value of values as SyntaxNode[]) {
-      if (value.type === "Text") {
-        this.addNames(String(value.data), attribute, prefix);
-      } else if (value.type === "ExpressionTag") {
-        const snippet =
-          path[0] === "children" && this.evaluator.getSnippetBody(value.expression as SyntaxNode);
-
-        if (snippet) {
-          this.collectIconChildren(snippet);
-          continue;
-        }
-
-        this.collectValues(value.expression as SyntaxNode, attribute, path.slice(1), prefix);
-      }
+    if (snippet) {
+      this.collectIconChildren(snippet);
+    } else {
+      this.collectValues(expression, attribute, path.slice(1), prefix);
     }
   }
 
@@ -791,14 +781,8 @@ class SourceIconCollector {
       return;
     }
 
-    const parts = readAttributeValues(icon);
-
-    if (parts.length === 1) {
-      const expression = (parts[0].expression as SyntaxNode | undefined) ?? parts[0];
-      this.projectValues(expression, icon, []).values.forEach((value) =>
-        this.addNames(value, icon)
-      );
-    }
+    const expression = readAttributeExpression(icon);
+    this.projectValues(expression, icon, []).values.forEach((value) => this.addNames(value, icon));
   }
 
   private collectComponent(node: SyntaxNode, component: string) {
@@ -907,52 +891,54 @@ class SourceIconCollector {
     for (const attribute of attributes) {
       if (attribute.type === "ClassDirective") {
         classes.add(String(attribute.name));
+        continue;
+      }
+
+      if (attribute.name === "class") {
+        this.readRawClassNames(attribute).forEach((name) => classes.add(name));
+        continue;
       }
 
       const isFontDirective =
         attribute.type === "StyleDirective" &&
         ["font", "font-family"].includes(String(attribute.name));
 
-      if (!isFontDirective && !["class", "style"].includes(String(attribute.name))) {
-        continue;
-      }
-
-      const candidates = readAttributeValues(attribute).flatMap((value) => [
-        ...this.readRawAttributeCandidates(value, attribute),
-      ]);
-
-      if (attribute.name === "class") {
-        const names = candidates.flatMap((candidate) => candidate.split(/\s+/));
-        names.forEach((name) => classes.add(name));
-      } else {
-        hasIconFont ||= candidates.some((candidate) => ICON_FONT_PATTERN.test(candidate));
+      if (isFontDirective || attribute.name === "style") {
+        hasIconFont ||= readAttributeValues(attribute).some((part) => {
+          const candidates = this.evaluator.getValues(part, attribute).values;
+          return [...candidates].some((value) => ICON_FONT_PATTERN.test(value));
+        });
       }
     }
 
     return { classes, hasIconFont };
   }
 
-  private readRawAttributeCandidates(value: SyntaxNode, attribute: SyntaxNode): Iterable<string> {
-    if (value.type === "Text") {
-      return [String(value.data)];
+  private readRawClassNames(attribute: SyntaxNode) {
+    const expression = readAttributeExpression(attribute);
+
+    if (!expression) {
+      return [];
     }
 
-    const expression = value.expression as SyntaxNode | undefined;
-
-    if (attribute.name !== "class") {
-      return this.evaluator.getValues(expression, attribute).values;
+    if (expression.type === "Text") {
+      return String(expression.data).split(/\s+/);
     }
 
-    const result = this.readClassValues(expression, attribute);
-    const hasKnownIconFont = [...result.values]
-      .flatMap((candidate) => candidate.split(/\s+/))
-      .some((className) => ICON_CLASS_PATTERN.test(className) || this.iconClasses.has(className));
+    // Quoted attributes use string interpolation even with a single expression.
+    const result = Array.isArray(attribute.value)
+      ? this.evaluator.getValues(attribute)
+      : this.readClassValues(expression, attribute);
+    const names = [...result.values].flatMap((value) => value.split(/\s+/));
+    const hasKnownIconFont = names.some(
+      (name) => ICON_CLASS_PATTERN.test(name) || this.iconClasses.has(name)
+    );
 
     if (!result.complete && !hasKnownIconFont) {
       this.report(attribute, "Safelist icon names when runtime classes select an icon font.");
     }
 
-    return result.values;
+    return names;
   }
 
   private readClassValues(
@@ -1312,6 +1298,21 @@ function readAttributeValues(attribute: SyntaxNode): SyntaxNode[] {
   const value = attribute.value as SyntaxNode | undefined;
 
   return value?.type ? [value] : [];
+}
+
+function readAttributeExpression(attribute: SyntaxNode) {
+  if (attribute.type === "BindDirective") {
+    return attribute.expression as SyntaxNode;
+  }
+
+  const parts = readAttributeValues(attribute);
+
+  if (parts.length > 1) {
+    return attribute;
+  }
+
+  const part = parts[0];
+  return part?.type === "ExpressionTag" ? (part.expression as SyntaxNode) : part;
 }
 
 function readPropertyName(property: SyntaxNode) {

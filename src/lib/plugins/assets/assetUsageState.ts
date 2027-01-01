@@ -154,7 +154,7 @@ export class AssetUsageState {
     let usage = this.sources.get(source);
 
     if (!usage) {
-      usage = await analyzeSource(code);
+      usage = await analyzeSource(code, false, this.shouldCollectTemplates());
     }
 
     const selection = createCssSelection(
