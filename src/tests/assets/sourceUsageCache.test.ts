@@ -1,11 +1,12 @@
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { resolveConfig, type ResolvedConfig } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as source from "../../lib/plugins/assets/analyzeSource.js";
+import { AssetPluginRuntime } from "../../lib/plugins/assets/assetPluginRuntime.js";
 import { AssetUsageState } from "../../lib/plugins/assets/assetUsageState.js";
 import { createTemporaryDirectory } from "../support/temporaryDirectory.js";
 import { createCssFixture, hasSelector } from "./cssFixture.js";
-import type { ResolvedConfig } from "vite";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const { mockCssAssetReads } = await import("./cssAssetReads");
@@ -18,6 +19,37 @@ afterEach(() => {
 });
 
 describe("shared source usage caching", () => {
+  it("injects CSS into imported Svelte dependencies without scanning the package", async () => {
+    const root = await createTemporaryDirectory("css-dependency");
+    const file = join(root, "node_modules/ui/Panel.svelte");
+    const PANEL = '<script>import { QCard } from "@quaffui/quaff";</script><QCard />';
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, PANEL);
+    const runtime = new AssetPluginRuntime({ sourceDir: "." });
+    runtime.configure(await resolveConfig({ root, configFile: false, envFile: false }, "serve"));
+    const watch = vi.fn();
+    await runtime.initialize(watch);
+    expect(watch).not.toHaveBeenCalledWith(file);
+
+    for (const suffix of ["", "?v=6a6f196d", "?v=1.2.3-beta"]) {
+      const result = await runtime.injectStylesheetImport(PANEL, file + suffix);
+      expect(result?.code, suffix).toContain("virtual:quaff/components/card.css");
+    }
+
+    for (const suffix of [
+      "?raw",
+      "?url",
+      "?svelte&type=style",
+      "?v=6a6f196d&raw",
+      "?url&v=6a6f196d",
+      "?v=",
+      "?v=---",
+      "?v=abc.",
+    ]) {
+      expect(await runtime.injectStylesheetImport(PANEL, file + suffix), suffix).toBeUndefined();
+    }
+  });
+
   it("preserves CSS ownership and source exclusions across symlink paths", async () => {
     const root = await createTemporaryDirectory("css-alias");
     const source = join(root, "source");

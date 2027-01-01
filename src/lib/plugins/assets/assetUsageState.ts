@@ -9,6 +9,7 @@ import { collectSourceImports } from "./sourceImports.js";
 import { analyzeSource, type SourceUsage } from "./analyzeSource.js";
 import {
   findSourceFiles,
+  isSkippedSourceDirectory,
   isSourceFile,
   doesFileExist,
   normalizePath,
@@ -54,6 +55,8 @@ const BASE_CANDIDATES = [
 ];
 
 export type CssAssetReader = (file: string) => Promise<string>;
+
+type SourcePurpose = "scan" | "transform";
 
 export class AssetUsageState {
   private readonly assetCache = new Map<string, string>();
@@ -140,7 +143,7 @@ export class AssetUsageState {
 
     if (
       !this.shouldSplitCss() ||
-      !this.isSourcePath(file) ||
+      !this.isSourcePath(file, "transform") ||
       !this.canInjectSourceStylesheet(file)
     ) {
       return [];
@@ -215,8 +218,8 @@ export class AssetUsageState {
     return [...this.sourceRoots, ...(this.rootLayoutFile ? [dirname(this.rootLayoutFile)] : [])];
   }
 
-  isSourcePath(file: string) {
-    if (this.isFullCss() && !this.shouldCollectFontTemplates()) {
+  isSourcePath(file: string, purpose: SourcePurpose = "scan") {
+    if (this.isFullCss() && !this.shouldStripIcons()) {
       return false;
     }
 
@@ -232,7 +235,8 @@ export class AssetUsageState {
 
     return (
       isSourceFile(path) &&
-      (isInsideSourceRoot(path, this.sourceRoots) || isInsideSourceRoot(path, this.realSourceRoots))
+      (isInsideSourceRoot(path, this.sourceRoots, purpose) ||
+        isInsideSourceRoot(path, this.realSourceRoots, purpose))
     );
   }
 
@@ -270,7 +274,7 @@ export class AssetUsageState {
       this.realRootLayout = await realpath(this.rootLayoutFile);
     }
 
-    if (this.isFullCss() && !this.shouldCollectFontTemplates()) {
+    if (this.isFullCss() && !this.shouldStripIcons()) {
       this.currentCss = await this.readCssAsset("index");
 
       return;
@@ -335,7 +339,7 @@ export class AssetUsageState {
       const usage = await analyzeSource(
         code,
         this.isRootLayout(realFile),
-        this.shouldCollectFontTemplates(),
+        this.shouldCollectTemplates(),
         this.getIconSourceOptions(file)
       );
       this.setSourceUsage(file, realFile, usage, code);
@@ -365,7 +369,7 @@ export class AssetUsageState {
       const stylesheet = await this.createStylesheet();
       const hasUsageChanged = hasFontUsageChanged(previous, this.sources.get(file));
       const hasStylesheetChanged = stylesheet !== this.currentCss;
-      const hasIconUsageChanged = this.shouldCollectFontTemplates() && hasUsageChanged;
+      const hasIconUsageChanged = this.shouldStripIcons() && hasUsageChanged;
 
       if (hasUsageChanged) {
         this.fontUsage = undefined;
@@ -594,7 +598,7 @@ export class AssetUsageState {
     const usage = await analyzeSource(
       code,
       this.isRootLayout(realFile),
-      this.shouldCollectFontTemplates(),
+      this.shouldCollectTemplates(),
       this.getIconSourceOptions(file)
     );
     this.setSourceUsage(file, realFile, usage, code);
@@ -725,7 +729,11 @@ export class AssetUsageState {
     return file;
   }
 
-  private shouldCollectFontTemplates() {
+  private shouldCollectTemplates() {
+    return this.options.css?.stripUnused || this.shouldStripIcons();
+  }
+
+  private shouldStripIcons() {
     const icons = this.options.fonts?.icons;
 
     return !!(icons && icons.stripUnused);
@@ -814,11 +822,20 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function isInsideSourceRoot(path: string, roots: Iterable<string>) {
+function isInsideSourceRoot(
+  path: string,
+  roots: Iterable<string>,
+  purpose: SourcePurpose = "scan"
+) {
   for (const root of roots) {
     const relativePath = normalizePath(relative(root, path));
 
-    if (relativePath !== ".." && !relativePath.startsWith("../") && !isAbsolute(relativePath)) {
+    if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) {
+      continue;
+    }
+
+    // Vite may import a Svelte component from a directory we skip during discovery.
+    if (purpose === "transform" || !relativePath.split("/").some(isSkippedSourceDirectory)) {
       return true;
     }
   }

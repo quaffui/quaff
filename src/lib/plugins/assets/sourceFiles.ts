@@ -4,7 +4,6 @@ import type { Dirent } from "node:fs";
 
 const SOURCE_FILE_PATTERN = /\.(?:svelte|html|[cm]?[jt]s|md|svx|json|css|scss)$/;
 const DECLARATION_FILE_PATTERN = /\.d\.[cm]?[jt]s$/;
-const SKIPPED_DIRECTORIES = new Set([".svelte-kit", "node_modules"]);
 const SERVER_SOURCE_PATTERN =
   /\.server\.(?:[cm]?[jt]s|svelte)$|(?:^|\/)(?:\+server\.[cm]?[jt]s$|server\/)/;
 
@@ -41,7 +40,7 @@ async function collectSourceEntry(dir: string, entry: Dirent, sourceFiles: Sourc
   const path = resolve(dir, entry.name);
 
   if (await isDirectoryEntry(entry, path)) {
-    if (SKIPPED_DIRECTORIES.has(entry.name)) {
+    if (isSkippedSourceDirectory(entry.name)) {
       return;
     }
 
@@ -78,6 +77,10 @@ async function isDirectoryEntry(entry: Dirent, path: string) {
 
     throw error;
   }
+}
+
+export function isSkippedSourceDirectory(name: string) {
+  return name === ".svelte-kit" || name === "node_modules";
 }
 
 export function isSourceFile(file: string) {

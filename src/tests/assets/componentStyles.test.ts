@@ -130,6 +130,19 @@ describe("component styles", () => {
 });
 
 describe("optional pruning", () => {
+  it("keeps all utility class template variants without icon stripping", async () => {
+    const INITIAL = '<div class={`q-pa-${dense ? "sm" : "lg"}`}>Before</div>';
+    const fixture = await createCssFixture(
+      { "App.svelte": INITIAL },
+      { css: { stripUnused: true } }
+    );
+
+    expectSelectors(await fixture.getStylesheet(), [".q-pa-sm", ".q-pa-lg"], [".q-pa-xl"]);
+    expect(await fixture.update("App.svelte", INITIAL.replace("Before", "After"))).toBe(false);
+    expect(await fixture.update("App.svelte", INITIAL.replace("lg", "xl"))).toBe(true);
+    expectSelectors(await fixture.getStylesheet(), [".q-pa-sm", ".q-pa-xl"], [".q-pa-lg"]);
+  });
+
   it("keeps spacing values with their utilities when pruning base CSS", async () => {
     const fixture = await createCssFixture(
       { "App.svelte": `${createComponentSource("QBtn")}<QBtn class="q-gap-none q-px-sm" />` },
@@ -268,6 +281,30 @@ describe("explicit CSS selection", () => {
 });
 
 describe("source updates", () => {
+  it.each([".svelte-kit", "nested/node_modules"])(
+    "ignores %s during both the initial scan and updates",
+    async (directory) => {
+      const file = `${directory}/Generated.svelte`;
+      const fixture = await createCssFixture({ [file]: createComponentSource("QTable") });
+      const initial = await fixture.getStylesheet();
+
+      expectSelectors(initial, [], [".q-table"]);
+      expect(await fixture.update(file, createComponentSource("QCard"))).toBe(false);
+      expect(await fixture.getStylesheet()).toBe(initial);
+    }
+  );
+
+  it("accepts new files under an explicitly configured root inside node_modules", async () => {
+    const fixture = await createCssFixture(
+      { "node_modules/ui/Panel.svelte": createComponentSource("QCard") },
+      { sourceDir: ["src", "src/node_modules/ui"] }
+    );
+    expectSelectors(await fixture.getStylesheet(), [".q-card"], [".q-table"]);
+
+    await fixture.update("node_modules/ui/Table.svelte", createComponentSource("QTable"));
+    expectSelectors(await fixture.getStylesheet(), [".q-card", ".q-table"]);
+  });
+
   it("replaces removed styles while retaining shared dependencies", async () => {
     const fixture = await createCssFixture(
       {
